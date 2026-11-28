@@ -132,7 +132,11 @@ export function uploadPicture(hash: string): Promise<PictureStored> {
   return invoke("upload_picture", { hash });
 }
 
-/** What the orb's picture store holds, and the room left in it. */
+/**
+ * What the orb's picture store holds, and the room left in it. Under a
+ * second on current firmware; early builds could take over 5 s and restart
+ * the board (its watchdog).
+ */
 export function listOrbPictures(): Promise<OrbPictures> {
   return invoke("list_orb_pictures");
 }

@@ -2,14 +2,23 @@ import { listOrbPictures, uploadPicture } from "./tauriCommands";
 import { describeOrbitError, type BulkScreenSlotInput, type OrbitError, type ScreenSlot, type ScreenSlotInput } from "./types";
 import { loadedPictures } from "../stores/picturesStore";
 import { useDeviceStore } from "../stores/deviceStore";
+import { useLayoutDraftStore } from "../stores/layoutDraftStore";
 import { useToastStore } from "../stores/toastStore";
 
 // Getting pictures onto the orb. A picture screen lists its pictures by
 // hash; the files go separately, to the orb's picture store (PUT
 // /pictures/{hash}), shared by every screen. Uploads are slow (the orb
 // writes its flash at ~40-50 KB/s and answers nothing else meanwhile), so
-// only what it lacks is sent, one at a time, before the screen write that
-// lists them (orbit-station's docs/pictures.md).
+// they go one at a time, before the screen write that lists them
+// (orbit-station's docs/pictures.md).
+//
+// A picture is known to be held if a screen lists it and doesn't report it
+// missing, or if this app sent it (or saw it in GET /pictures) since
+// connecting. For anything else the orb is asked (GET /pictures, under a
+// second); re-sending one it already has would cost the whole transfer for
+// nothing (~7 s for a big GIF; it answers `stored: false`). Firmware from
+// before that list was quick could restart doing it, so if asking fails
+// the pictures are just sent.
 
 const PROGRESS_TOAST = "pictures-send";
 
@@ -29,43 +38,60 @@ export function picturesMissing(live: ScreenSlot | undefined, draft: ScreenSlotI
   return listedPictures(draft.params).some((h) => missing.includes(h));
 }
 
-export interface SentPictures {
-  /** How many were uploaded. */
-  sent: number;
-  /**
-   * Pictures the slots list that the orb doesn't hold and this app doesn't
-   * have (added on another computer, or deleted here): the orb skips them.
-   */
-  unavailable: string[];
+// Pictures sent to (or found on) the orb since connecting, by host. The orb
+// can later drop one no screen lists to make room; a screen reporting it
+// missing takes it back out (see heldNow).
+const sentTo = new Map<string, Set<string>>();
+
+function sentSet(): Set<string> {
+  const host = useDeviceStore.getState().host ?? "";
+  let set = sentTo.get(host);
+  if (!set) sentTo.set(host, (set = new Set()));
+  return set;
 }
 
-const mb = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
+/** The pictures the orb is known to hold, from its screens and what was sent. */
+function heldNow(live: Record<number, ScreenSlot>): Set<string> {
+  const held = new Set<string>();
+  const missing = new Set<string>();
+  for (const slot of Object.values(live)) {
+    if (slot.control !== "picture") continue;
+    const slotMissing = slot.picturesMissing ?? [];
+    slotMissing.forEach((h) => missing.add(h));
+    for (const h of listedPictures(slot.params)) if (!slotMissing.includes(h)) held.add(h);
+  }
+  const sent = sentSet();
+  for (const h of missing) sent.delete(h);
+  for (const h of sent) if (!missing.has(h)) held.add(h);
+  return held;
+}
 
 /**
- * Sends the pictures `slots` list that the orb doesn't hold, before those
+ * Sends the pictures `slots` list that the orb may not hold, before those
  * slots are written. Shows its progress in a toast, since a big GIF takes
- * ~20 s. Throws a plain message naming the picture.
+ * ~20 s. Pictures this app doesn't have are left for the orb to report
+ * missing (see missingAfterApply). Throws a plain message naming the picture.
  */
-export async function sendPictures(slots: BulkScreenSlotInput[]): Promise<SentPictures> {
+export async function sendPictures(slots: BulkScreenSlotInput[]): Promise<number> {
   const wanted = [...new Set(slots.filter((s) => s.control === "picture").flatMap((s) => listedPictures(s.params)))];
   // Firmware without a picture store has nowhere to put one.
-  if (wanted.length === 0 || !useDeviceStore.getState().capabilities?.pictures) return { sent: 0, unavailable: [] };
+  if (wanted.length === 0 || !useDeviceStore.getState().capabilities?.pictures) return 0;
 
-  const store = await listOrbPictures();
-  const held = new Set(store.pictures.map((p) => p.hash));
-  const library = await loadedPictures();
-  const lacking = wanted.filter((h) => !held.has(h));
-  const toSend = lacking.flatMap((h) => library.filter((p) => p.hash === h));
-  const unavailable = lacking.filter((h) => !library.some((p) => p.hash === h));
-  if (toSend.length === 0) return { sent: 0, unavailable };
-
-  // roomBytes counts what unused pictures would give up, oldest first, and
-  // each one sent here is newer than those: if they all fit, none of them
-  // pushes out another before the screen write lists it.
-  const needed = toSend.reduce((sum, p) => sum + p.bytes, 0);
-  if (needed > store.roomBytes) {
-    throw `Not enough room on the orb for ${toSend.length === 1 ? "this picture" : "these pictures"}: ${mb(needed)} to send, ${mb(store.roomBytes)} free. Take some pictures off its screens and apply that first, or use fewer or smaller ones.`;
+  const held = heldNow(useLayoutDraftStore.getState().live);
+  const sent = sentSet();
+  if (wanted.some((h) => !held.has(h))) {
+    try {
+      for (const p of (await listOrbPictures()).pictures) {
+        held.add(p.hash);
+        sent.add(p.hash);
+      }
+    } catch {
+      // Send them all; the orb drops copies it has.
+    }
   }
+  const library = await loadedPictures();
+  const toSend = wanted.filter((h) => !held.has(h)).flatMap((h) => library.filter((p) => p.hash === h));
+  if (toSend.length === 0) return 0;
 
   const toasts = useToastStore.getState();
   try {
@@ -78,20 +104,38 @@ export async function sendPictures(slots: BulkScreenSlotInput[]): Promise<SentPi
       });
       try {
         await uploadPicture(picture.hash);
+        sent.add(picture.hash);
       } catch (err) {
         const e = err as OrbitError;
-        const outOfRoom = e?.kind === "DeviceRejected" && e.message.status === 507;
-        const why = outOfRoom ? "the orb is out of room." : describeOrbitError(err);
+        const why =
+          e?.kind === "DeviceRejected" && e.message.status === 507
+            ? "the orb is out of room. Take some pictures off its screens and apply that first, or use fewer or smaller ones."
+            : describeOrbitError(err);
         throw `Couldn't send the picture '${picture.name}': ${why}`;
       }
     }
   } finally {
     toasts.dismiss(PROGRESS_TOAST);
   }
-  return { sent: toSend.length, unavailable };
+  return toSend.length;
 }
 
-/** The warning for pictures that couldn't be sent, or null if there were none. */
+/**
+ * The pictures the applied screens report the orb doesn't hold: ones this
+ * app couldn't send (added on another computer, or deleted here), which the
+ * orb skips.
+ */
+export function missingAfterApply(applied: ScreenSlot[]): string[] {
+  const missing = new Set<string>();
+  for (const slot of applied) {
+    if (slot.control !== "picture") continue;
+    const reported = slot.params.picturesMissing;
+    if (Array.isArray(reported)) reported.forEach((h) => typeof h === "string" && missing.add(h));
+  }
+  return [...missing];
+}
+
+/** The warning for pictures the orb skips, or null if there are none. */
 export function unavailableWarning(unavailable: string[]): { title: string; detail: string } | null {
   if (unavailable.length === 0) return null;
   const one = unavailable.length === 1;
