@@ -1,7 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { builtTransitions } from "../../lib/capabilities";
 import { TRANSITION_LABELS } from "../../lib/controlLabels";
 import { PICTURE_HASH, PICTURE_MAX_COUNT, type PictureOrder } from "../../lib/controlSchemas";
+import { formatBytes, listedPictures, pictureRoom } from "../../lib/pictureSync";
+import { listOrbPictures } from "../../lib/tauriCommands";
+import type { OrbPictures } from "../../lib/types";
 import { useDeviceStore } from "../../stores/deviceStore";
 import { useLayoutDraftStore } from "../../stores/layoutDraftStore";
 import { usePictureLibrary, usePicturesStore } from "../../stores/picturesStore";
@@ -21,6 +24,31 @@ const DEFAULT_SECONDS = 30;
 const NONE: string[] = [];
 
 /**
+ * The orb's picture store (GET /pictures, about 40 ms), asked again after
+ * each apply; null when it can't be asked.
+ */
+function useOrbPictures(): OrbPictures | null {
+  const connected = useDeviceStore((s) => s.status === "connected");
+  const hasStore = useDeviceStore((s) => !!s.capabilities?.pictures);
+  const live = useLayoutDraftStore((s) => s.live);
+  const [orb, setOrb] = useState<OrbPictures | null>(null);
+  useEffect(() => {
+    if (!connected || !hasStore) {
+      setOrb(null);
+      return;
+    }
+    let gone = false;
+    listOrbPictures()
+      .then((o) => !gone && setOrb(o))
+      .catch(() => !gone && setOrb(null));
+    return () => {
+      gone = true;
+    };
+  }, [connected, hasStore, live]);
+  return orb;
+}
+
+/**
  * Your own pictures on a screen: one, or a slideshow — Orbit Station's
  * addition to orbit-api, offered only on firmware with a picture store
  * (controlBuilt in capabilities.ts). The screen lists pictures by hash;
@@ -37,6 +65,8 @@ export function PictureForm({ screen, initialParams, onChange }: ControlFormProp
   // as a change on every render, and re-render forever.
   const notOnOrb = useLayoutDraftStore((s) => s.live[screen]?.picturesMissing ?? NONE);
   const fileInput = useRef<HTMLInputElement>(null);
+  const orb = useOrbPictures();
+  const draft = useLayoutDraftStore((s) => s.draft);
 
   // Every param, always: the orb reports all four back, so leaving one out
   // would make the screen look unapplied for good.
@@ -80,6 +110,11 @@ export function PictureForm({ screen, initialParams, onChange }: ControlFormProp
   const { dragging, dropProps } = useFileDrop((files) => void addFiles(files));
 
   const missingCount = params.pictures.filter((h) => notOnOrb.includes(h)).length;
+  // Every picture screen's, this one's as it stands in the form.
+  const wanted = Object.entries(draft).flatMap(([n, slot]) =>
+    Number(n) === screen ? params.pictures : slot.control === "picture" ? listedPictures(slot.params) : [],
+  );
+  const room = orb && pictureRoom(orb, wanted, library);
   const unknownCount = params.pictures.filter((h) => !library.some((p) => p.hash === h)).length;
   const nameOf = (hash: string) => library.find((p) => p.hash === hash)?.name ?? "A picture not in this app";
 
@@ -153,6 +188,18 @@ export function PictureForm({ screen, initialParams, onChange }: ControlFormProp
           skips {missingCount === 1 ? "it" : "them"}. Apply Layout sends {missingCount === 1 ? "it" : "them"}.
         </p>
       )}
+      {room && !room.fits ? (
+        <p className="field-error">
+          These won't fit on the orb: the pictures it doesn't have yet come to about {formatBytes(room.need)}, and
+          it has room for {formatBytes(room.room)}. Take some off, or use fewer or smaller ones.
+        </p>
+      ) : room ? (
+        <p className="field-hint">
+          {room.need > 0
+            ? `Apply Layout sends about ${formatBytes(room.need)}; the orb has room for ${formatBytes(room.room)}.`
+            : `Room on the orb for about ${formatBytes(room.room)} more.`}
+        </p>
+      ) : null}
       {unknownCount > 0 && (
         <p className="field-hint">
           {unknownCount === 1 ? "One picture here isn't" : `${unknownCount} pictures here aren't`} in this

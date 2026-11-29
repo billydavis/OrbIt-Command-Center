@@ -1,5 +1,13 @@
 import { listOrbPictures, uploadPicture } from "./tauriCommands";
-import { describeOrbitError, type BulkScreenSlotInput, type OrbitError, type ScreenSlot, type ScreenSlotInput } from "./types";
+import {
+  describeOrbitError,
+  type BulkScreenSlotInput,
+  type LibraryPicture,
+  type OrbPictures,
+  type OrbitError,
+  type ScreenSlot,
+  type ScreenSlotInput,
+} from "./types";
 import { loadedPictures } from "../stores/picturesStore";
 import { useDeviceStore } from "../stores/deviceStore";
 import { useToastStore } from "../stores/toastStore";
@@ -37,6 +45,39 @@ export function picturesMissing(live: ScreenSlot | undefined, draft: ScreenSlotI
   return listedPictures(draft.params).some((h) => missing.includes(h));
 }
 
+/** "640 KB", "1.9 MB". */
+export function formatBytes(bytes: number): string {
+  return bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+}
+
+export interface PictureRoom {
+  /** What sending the pictures the orb lacks takes. */
+  need: number;
+  /** What the orb can take. */
+  room: number;
+  fits: boolean;
+}
+
+/**
+ * Whether the pictures `wanted` fit on the orb. Its `roomBytes` counts the
+ * pictures no screen lists as room it can free, but any of those `wanted`
+ * are about to be listed, so they're not. Close, not exact: the orb checks
+ * each upload against its flash as it comes.
+ */
+export function pictureRoom(orb: OrbPictures, wanted: string[], library: LibraryPicture[]): PictureRoom {
+  const onOrb = new Map(orb.pictures.map((p) => [p.hash, p]));
+  const sizes = new Map(library.map((p) => [p.hash, p.bytes]));
+  let need = 0;
+  let kept = 0;
+  for (const hash of new Set(wanted)) {
+    const held = onOrb.get(hash);
+    if (!held) need += sizes.get(hash) ?? 0;
+    else if (!held.inUse) kept += held.bytes;
+  }
+  const room = Math.max(0, orb.roomBytes - kept);
+  return { need, room, fits: need <= room };
+}
+
 /**
  * Sends the pictures `slots` list that the orb may not hold, before those
  * slots are written. Shows its progress in a toast, since a big GIF takes
@@ -49,12 +90,19 @@ export async function sendPictures(slots: BulkScreenSlotInput[]): Promise<number
   if (wanted.length === 0 || !useDeviceStore.getState().capabilities?.pictures) return 0;
 
   const held = new Set<string>();
+  let orb: OrbPictures | null = null;
   try {
-    for (const p of (await listOrbPictures()).pictures) held.add(p.hash);
+    orb = await listOrbPictures();
+    for (const p of orb.pictures) held.add(p.hash);
   } catch {
     // Send them all; the orb drops copies it has.
   }
   const library = await loadedPictures();
+  // Stop before sending any, rather than part way through.
+  const room = orb && pictureRoom(orb, wanted, library);
+  if (room && !room.fits) {
+    throw `The orb doesn't have room for these pictures: they need about ${formatBytes(room.need)} and it has room for ${formatBytes(room.room)}. Take some pictures off its screens, or use fewer or smaller ones.`;
+  }
   const toSend = wanted.filter((h) => !held.has(h)).flatMap((h) => library.filter((p) => p.hash === h));
   if (toSend.length === 0) return 0;
 
