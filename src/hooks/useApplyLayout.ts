@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { applyLayout } from "../lib/tauriCommands";
 import { isNotBuiltError, listOf } from "../lib/capabilities";
 import { clockFaceMissing, sendClockFaces } from "../lib/clockFaceSync";
-import { missingAfterApply, picturesMissing, sendPictures, unavailableWarning } from "../lib/pictureSync";
+import { picturesMissing, sendPictures, unavailableWarning } from "../lib/pictureSync";
 import { COLORS_UNSUPPORTED_MESSAGE, colorsNotApplied } from "../lib/rgb565";
 import { describeOrbitError, type BulkScreenSlotInput } from "../lib/types";
 import { isCurrentConnection, useDeviceStore } from "../stores/deviceStore";
@@ -84,6 +84,8 @@ export function useApplyLayout() {
         return sent !== undefined && colorsNotApplied(sent, slot);
       });
       const screens = listOf(sent.unavailable.map(String));
+      const picturesWarning = await unavailableWarning(applied);
+      if (!isCurrentConnection(generation)) return;
       setWarning(
         colorsIgnored
           ? { title: "Custom colors weren't applied", detail: COLORS_UNSUPPORTED_MESSAGE }
@@ -92,7 +94,7 @@ export function useApplyLayout() {
                 title: "A clock face wasn't sent",
                 detail: `The clock face for screen${sent.unavailable.length === 1 ? "" : "s"} ${screens} isn't saved in this app, so the orb shows its built-in clock face there. Pick a clock face to send one.`,
               }
-            : unavailableWarning(missingAfterApply(applied)),
+            : picturesWarning,
       );
       setSuccessMessage(`Applied ${applied.length} screen${applied.length === 1 ? "" : "s"} to device`);
     } catch (err) {
