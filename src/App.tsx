@@ -13,6 +13,7 @@ import { OrbButtons } from "./components/device/OrbButtons";
 import { ClockFaceBuilder } from "./components/clockfaces/ClockFaceBuilder";
 import { PictureList } from "./components/pictures/PictureList";
 import { ClockFaceList } from "./components/clockfaces/ClockFaceList";
+import { DrawingEditor } from "./components/drawings/DrawingEditor";
 import { DrawingList } from "./components/drawings/DrawingList";
 import { RailSection } from "./components/rail/RailSection";
 import { StatusBar } from "./components/status/StatusBar";
@@ -36,6 +37,7 @@ import { isCurrentConnection, useDeviceStore } from "./stores/deviceStore";
 import { useFeedsStore } from "./stores/feedsStore";
 import { useProfilesStore } from "./stores/profilesStore";
 import { useClockFacesStore } from "./stores/clockFacesStore";
+import { useDrawingsStore } from "./stores/drawingsStore";
 import { useToastStore } from "./stores/toastStore";
 import { useWindowStore } from "./stores/windowStore";
 import "./App.css";
@@ -195,6 +197,7 @@ function App() {
   const picturesSupported = useDeviceStore((s) => controlBuilt(s.capabilities, "picture"));
   // Saved drawings, for firmware with the custom control.
   const drawingsSupported = useDeviceStore((s) => controlBuilt(s.capabilities, "custom"));
+  const drawingEditing = useDrawingsStore((s) => s.editor !== null);
 
   // A profile stays highlighted until the layout is changed away from it,
   // or the orb is gone. Keyed on the draft itself, not just on being
@@ -360,10 +363,13 @@ function App() {
             <div className="workbench-main">
               <ScreenGrid selected={selected} onSelect={setSelected} />
 
-              {/* The builder takes the editor's place while it's open; the
-                  screens stay in view above it. */}
+              {/* The clock face builder or the drawing editor takes the screen
+                  editor's place while it's open; the screens stay in view
+                  above it. Only one is open at a time. */}
               {clockFacesSupported && clockFaceEditing ? (
                 <ClockFaceBuilder />
+              ) : drawingsSupported && drawingEditing ? (
+                <DrawingEditor />
               ) : (
                 selected !== null && <ScreenEditor screen={selected} />
               )}

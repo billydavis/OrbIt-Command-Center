@@ -1,11 +1,19 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { deleteDrawing, listDrawings, saveDrawing, updateDrawing } from "../lib/tauriCommands";
-import { drawingParams, readDrawing, type Drawing } from "../lib/drawing";
+import { EMPTY_DRAWING, drawingParams, readDrawing, type Drawing } from "../lib/drawing";
 import type { SavedDrawing } from "../lib/types";
 
 /** A saved drawing with its shapes read into the shape the editor knows. */
 export interface LibraryDrawing extends Omit<SavedDrawing, "drawing"> {
+  drawing: Drawing;
+}
+
+/** What the editor is working on, while it's open. */
+export interface DrawingEditor {
+  /** The saved drawing being changed, or null for a new one. */
+  id: string | null;
+  name: string;
   drawing: Drawing;
 }
 
@@ -17,6 +25,12 @@ interface DrawingsState {
   update: (id: string, name: string, drawing: Drawing) => Promise<LibraryDrawing>;
   rename: (id: string, name: string) => Promise<LibraryDrawing>;
   remove: (id: string) => Promise<void>;
+
+  editor: DrawingEditor | null;
+  /** Opens the editor on a saved drawing, or on a blank one. */
+  openEditor: (id: string | null) => void;
+  editEditor: (change: Partial<Omit<DrawingEditor, "id">>) => void;
+  closeEditor: () => void;
 }
 
 const toLibrary = (saved: SavedDrawing): LibraryDrawing => ({ ...saved, drawing: readDrawing(saved.drawing) });
@@ -52,6 +66,24 @@ export const useDrawingsStore = create<DrawingsState>((set, get) => ({
     await deleteDrawing(id);
     set({ drawings: get().drawings.filter((d) => d.id !== id) });
   },
+
+  editor: null,
+
+  openEditor: (id) => {
+    const saved = id ? get().drawings.find((d) => d.id === id) : undefined;
+    set({
+      editor: saved
+        ? { id: saved.id, name: saved.name, drawing: saved.drawing }
+        : { id: null, name: "", drawing: { ...EMPTY_DRAWING, shapes: [] } },
+    });
+  },
+
+  editEditor: (change) => {
+    const editor = get().editor;
+    if (editor) set({ editor: { ...editor, ...change } });
+  },
+
+  closeEditor: () => set({ editor: null }),
 }));
 
 /** The saved drawings, loading them first if this window hasn't yet. */

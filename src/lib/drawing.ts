@@ -306,3 +306,95 @@ export function arcPath(shape: ArcShape): string {
   }
   return `${d}Z`;
 }
+
+// ---------------------------------------------------------------------------
+// Editing
+
+/** The most shapes the editor lets one drawing hold (Orbit Station draws up to 400). */
+export const MAX_SHAPES = 400;
+
+export interface Bounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * A box round a shape, for picking it and outlining it. Text is measured
+ * roughly (about 0.6 of its height per character), like it's drawn.
+ */
+export function shapeBounds(shape: Shape): Bounds {
+  const box = (x0: number, y0: number, x1: number, y1: number): Bounds => ({
+    x: Math.min(x0, x1),
+    y: Math.min(y0, y1),
+    width: Math.abs(x1 - x0),
+    height: Math.abs(y1 - y0),
+  });
+  switch (shape.type) {
+    case "text": {
+      const h = fontHeight(shape.font, shape.size);
+      const w = Math.max(h * 0.3, shape.text.length * h * 0.6);
+      const { anchor, baseline } = textAnchoring(shape.alignment);
+      const x = anchor === "start" ? shape.x : anchor === "end" ? shape.x - w : shape.x - w / 2;
+      const y = baseline === "hanging" ? shape.y : baseline === "alphabetic" ? shape.y - h : shape.y - h / 2;
+      return { x, y, width: w, height: h };
+    }
+    case "line":
+      return box(shape.x, shape.y, shape.x2, shape.y2);
+    case "rectangle":
+      return box(shape.x, shape.y, shape.x + shape.width, shape.y + shape.height);
+    case "circle":
+    case "arc":
+      return box(shape.x - shape.radius, shape.y - shape.radius, shape.x + shape.radius, shape.y + shape.radius);
+    case "triangle": {
+      const xs = [shape.x, shape.x2, shape.x3];
+      const ys = [shape.y, shape.y2, shape.y3];
+      return box(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys));
+    }
+  }
+}
+
+/** The shape moved by dx, dy: every point of it, so lines and triangles keep their form. */
+export function moveShape<T extends Shape>(shape: T, dx: number, dy: number): T {
+  const moved = { ...shape, x: shape.x + dx, y: shape.y + dy };
+  if (moved.type === "line" || moved.type === "triangle") {
+    moved.x2 += dx;
+    moved.y2 += dy;
+  }
+  if (moved.type === "triangle") {
+    moved.x3 += dx;
+    moved.y3 += dy;
+  }
+  return moved;
+}
+
+/** What each tool adds, in the middle of the screen. */
+export function newShape(type: "text" | "rectangle" | "circle"): Shape {
+  switch (type) {
+    case "text":
+      return { type: "text", x: 120, y: 120, text: "Hello", font: 2, size: 2, alignment: "mc", color: "white" };
+    case "rectangle":
+      return { type: "rectangle", x: 80, y: 90, width: 80, height: 60, filled: true, color: "cyan" };
+    case "circle":
+      return { type: "circle", x: 120, y: 120, radius: 40, filled: false, color: "orange" };
+  }
+}
+
+/** A short name for a shape, for the list of them. */
+export function describeShape(shape: Shape): string {
+  switch (shape.type) {
+    case "text":
+      return `Text "${shape.text.length > 16 ? `${shape.text.slice(0, 15)}…` : shape.text}"`;
+    case "rectangle":
+      return `Rectangle ${Math.abs(shape.width)}×${Math.abs(shape.height)}`;
+    case "circle":
+      return `Circle r${shape.radius}`;
+    case "line":
+      return "Line";
+    case "triangle":
+      return "Triangle";
+    case "arc":
+      return "Arc";
+  }
+}

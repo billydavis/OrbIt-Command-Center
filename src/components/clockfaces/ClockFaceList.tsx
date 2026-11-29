@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { drawingFor } from "../../lib/clockFaceRenderer";
 import { useClockFacesStore } from "../../stores/clockFacesStore";
+import { useDrawingsStore } from "../../stores/drawingsStore";
 import { useRailStore } from "../../stores/railStore";
 import { RailSection } from "../rail/RailSection";
 import { ClockFaceView, thumbnailTime } from "./ClockFaceLayer";
@@ -12,6 +13,9 @@ export function ClockFaceList() {
   const editingId = useClockFacesStore((s) => (s.editor ? (s.editor.id ?? "new") : null));
   const openEditor = useClockFacesStore((s) => s.openEditor);
   const expand = useRailStore((s) => s.expand);
+  // The drawing editor uses the same space; see DrawingList.
+  const drawingOpen = useDrawingsStore((s) => s.editor !== null);
+  const blocked = drawingOpen ? "Close the drawing editor first" : undefined;
   const time = useMemo(thumbnailTime, []);
 
   return (
@@ -23,7 +27,8 @@ export function ClockFaceList() {
           type="button"
           className="icon-button rail-heading-icon"
           aria-label="New clock face"
-          title="New clock face"
+          title={blocked ?? "New clock face"}
+          disabled={drawingOpen}
           onClick={() => {
             expand("clock-faces");
             openEditor(null);
@@ -47,7 +52,8 @@ export function ClockFaceList() {
               type="button"
               className="clock-face-list-item"
               aria-pressed={editingId === face.id}
-              title={`Edit ${face.name}`}
+              title={blocked ?? `Edit ${face.name}`}
+              disabled={drawingOpen}
               onClick={() => openEditor(face.id)}
             >
               <ClockFaceView className="clock-face-thumb" drawing={drawingFor(face.recipe)} now={time} />

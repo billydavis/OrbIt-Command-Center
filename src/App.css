@@ -1528,6 +1528,129 @@ button.destructive:focus-visible {
   border-radius: 50%;
 }
 
+/* The drawing editor's screen: the round screen in the same dark bezel as
+   the clock face builder's, at its real size or doubled. */
+.drawing-bezel {
+  padding: 6px;
+  border-radius: 50%;
+  background-color: #050505;
+  box-shadow: 0 0 0 1px var(--color-divider);
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.drawing-canvas {
+  display: block;
+  border-radius: 50%;
+  overflow: visible;
+  touch-action: none;
+  max-width: 100%;
+  height: auto;
+}
+
+.drawing-canvas:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 4px;
+}
+
+.drawing-hit {
+  fill: transparent;
+  cursor: move;
+}
+
+.drawing-selection {
+  fill: none;
+  stroke: var(--color-signal);
+  pointer-events: none;
+}
+
+.drawing-handle {
+  fill: var(--color-surface);
+  stroke: var(--color-signal);
+}
+
+.drawing-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.drawing-tools svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.drawing-shape-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.drawing-shape-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.drawing-shape-pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+  box-shadow: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawing-shape-pick[aria-pressed="true"] {
+  border-color: var(--color-signal);
+  background-color: var(--color-surface-tint);
+}
+
+.drawing-shape-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--color-divider);
+}
+
+.drawing-shape-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-divider);
+}
+
+.drawing-shape-fields h4 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.drawing-number-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.drawing-number input {
+  width: 6rem;
+}
+
 .clock-face-builder {
   width: 100%;
   text-align: left;
