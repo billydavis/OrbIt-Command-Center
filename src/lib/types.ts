@@ -186,6 +186,18 @@ export interface SavedClockFace {
   recipe: unknown;
 }
 
+/**
+ * A drawing saved in the app for `custom` screens
+ * (src-tauri/src/persistence/drawings.rs). `drawing` is the control's
+ * params as the board takes them; see lib/drawing.ts.
+ */
+export interface SavedDrawing {
+  id: string;
+  name: string;
+  createdAt: number;
+  drawing: unknown;
+}
+
 export interface WidgetCapabilities {
   /** As the orb names it, e.g. "OrbIt" or "Clock". */
   name: string;

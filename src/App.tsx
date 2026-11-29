@@ -13,6 +13,7 @@ import { OrbButtons } from "./components/device/OrbButtons";
 import { ClockFaceBuilder } from "./components/clockfaces/ClockFaceBuilder";
 import { PictureList } from "./components/pictures/PictureList";
 import { ClockFaceList } from "./components/clockfaces/ClockFaceList";
+import { DrawingList } from "./components/drawings/DrawingList";
 import { RailSection } from "./components/rail/RailSection";
 import { StatusBar } from "./components/status/StatusBar";
 import { Toast } from "./components/status/Toast";
@@ -192,6 +193,8 @@ function App() {
   const clockFaceEditing = useClockFacesStore((s) => s.editor !== null);
   // The picture library, only for firmware with the picture control.
   const picturesSupported = useDeviceStore((s) => controlBuilt(s.capabilities, "picture"));
+  // Saved drawings, for firmware with the custom control.
+  const drawingsSupported = useDeviceStore((s) => controlBuilt(s.capabilities, "custom"));
 
   // A profile stays highlighted until the layout is changed away from it,
   // or the orb is gone. Keyed on the draft itself, not just on being
@@ -340,6 +343,7 @@ function App() {
               <ProfileList onApplied={handleProfileApplied} />
               {clockFacesSupported && <ClockFaceList />}
               {picturesSupported && <PictureList />}
+              {drawingsSupported && <DrawingList />}
               <RailSection
                 id="feeds"
                 title="Feeds"

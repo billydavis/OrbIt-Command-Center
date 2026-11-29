@@ -9,7 +9,7 @@ use crate::device::{
 use crate::discovery::{self, DiscoveredDevice};
 use crate::feeds::bindings::{self, ScreenBinding};
 use crate::feeds::{Feed, FeedServerStatus};
-use crate::persistence::{clock_face_store, profile_store, ClockFace, Profile, ProfileError};
+use crate::persistence::{clock_face_store, drawing_store, profile_store, ClockFace, Drawing, Profile, ProfileError};
 use crate::pictures::{prepare, Library, Picture, PictureError};
 use crate::state::AppState;
 
@@ -403,6 +403,33 @@ pub fn update_clock_face(
 #[tauri::command]
 pub fn delete_clock_face(app: AppHandle, id: String) -> Result<(), ProfileError> {
     clock_face_store::delete(&app, &id)
+}
+
+/// The drawings saved in the app, for `custom` screens, in the order they
+/// were made.
+#[tauri::command]
+pub fn list_drawings(app: AppHandle) -> Result<Vec<Drawing>, ProfileError> {
+    drawing_store::list(&app)
+}
+
+#[tauri::command]
+pub fn save_drawing(app: AppHandle, name: String, drawing: serde_json::Value) -> Result<Drawing, ProfileError> {
+    drawing_store::save(&app, name, drawing)
+}
+
+#[tauri::command]
+pub fn update_drawing(
+    app: AppHandle,
+    id: String,
+    name: String,
+    drawing: serde_json::Value,
+) -> Result<Drawing, ProfileError> {
+    drawing_store::update(&app, &id, name, drawing)
+}
+
+#[tauri::command]
+pub fn delete_drawing(app: AppHandle, id: String) -> Result<(), ProfileError> {
+    drawing_store::delete(&app, &id)
 }
 
 #[tauri::command]

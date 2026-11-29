@@ -16,6 +16,7 @@ import type {
   PressLength,
   Profile,
   SavedClockFace,
+  SavedDrawing,
   ScreenSlot,
   ScreenSlotInput,
   SystemInfo,
@@ -185,6 +186,22 @@ export function updateClockFace(id: string, name: string, recipe: unknown): Prom
 
 export function deleteClockFace(id: string): Promise<void> {
   return invoke("delete_clock_face", { id });
+}
+
+export function listDrawings(): Promise<SavedDrawing[]> {
+  return invoke("list_drawings");
+}
+
+export function saveDrawing(name: string, drawing: unknown): Promise<SavedDrawing> {
+  return invoke("save_drawing", { name, drawing });
+}
+
+export function updateDrawing(id: string, name: string, drawing: unknown): Promise<SavedDrawing> {
+  return invoke("update_drawing", { id, name, drawing });
+}
+
+export function deleteDrawing(id: string): Promise<void> {
+  return invoke("delete_drawing", { id });
 }
 
 export function listFeeds(): Promise<Feed[]> {
