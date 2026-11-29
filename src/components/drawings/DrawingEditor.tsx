@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { EditorHeader } from "../shell/EditorHeader";
 import {
   DRAWING_COLORS,
   MAX_SHAPES,
@@ -414,16 +415,15 @@ export function DrawingEditor() {
   const handles = current ? handlesFor(current) : [];
 
   return (
-    <section ref={sectionRef} className="clock-face-builder" aria-labelledby="drawing-editor-title">
-      <div className="screen-editor-header">
-        <h3 id="drawing-editor-title">
-          {editor.id ? `Edit ${original?.name ?? "drawing"}` : "New drawing"}
-          {forScreen !== null && ` for screen ${forScreen + 1}`}
-        </h3>
-        <button type="button" className="screen-editor-discard" onClick={handleClose}>
-          {confirm === "discard" ? "Discard changes" : "Close"}
-        </button>
-      </div>
+    <section ref={sectionRef} className="clock-face-builder editor-stage" aria-labelledby="drawing-editor-title">
+      <EditorHeader
+        trail={forScreen !== null ? ["Screens", `Screen ${forScreen}`] : ["Library", "Drawings"]}
+        title={editor.id ? (original?.name ?? "Drawing") : "New drawing"}
+        titleId="drawing-editor-title"
+        backTo={forScreen !== null ? `screen ${forScreen}` : "Library"}
+        confirmingDiscard={confirm === "discard"}
+        onBack={handleClose}
+      />
 
       <div className="clock-face-builder-body">
         <div className="clock-face-builder-preview">
@@ -658,7 +658,7 @@ export function DrawingEditor() {
                 disabled={busy || (!!editor.id && !changed && forScreen === null)}
                 onClick={() => void handleSave()}
               >
-                {busy ? "Saving…" : forScreen !== null ? `Save and use on screen ${forScreen + 1}` : "Save"}
+                {busy ? "Saving…" : forScreen !== null ? `Save and use on screen ${forScreen}` : "Save"}
               </button>
             </div>
           )}

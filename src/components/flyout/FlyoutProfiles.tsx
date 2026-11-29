@@ -11,7 +11,7 @@ interface FlyoutProfilesProps {
 }
 
 // The flyout's profiles: one button each, applied on click. Saving,
-// updating and deleting them stay in the full window's rail
+// updating and deleting them stay in the full window's profile menu
 // (ProfileList.tsx), where there's room to confirm.
 export function FlyoutProfiles({ onApplied }: FlyoutProfilesProps) {
   const profiles = useProfilesStore((s) => s.profiles);
@@ -35,7 +35,7 @@ export function FlyoutProfiles({ onApplied }: FlyoutProfilesProps) {
       return;
     }
     // Overwriting settings the orb is keeping needs a confirm, and the
-    // room for one is in the full window's rail.
+    // room for one is in the full window's profile menu.
     const kept = listOf(
       keptOn(
         useLayoutDraftStore.getState().live,

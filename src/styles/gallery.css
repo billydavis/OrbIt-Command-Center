@@ -1,0 +1,2512 @@
+/* ==========================================================================
+   Hanging Plan: the orb as a small gallery wall.
+
+   Loaded after App.css. It re-points App.css's tokens at the gallery's
+   materials (a clean white wall, graphite ink, label stock, a trim strip
+   in the chosen accent, and one marker orange that only ever means
+   "changed, not on the orb yet"), then styles the pieces that are new in
+   this design: the top bar's spaces, the wall of screens with a label
+   under each, the shelf, the side rooms, and the full-window editors.
+   Light is the gallery by day; dark is the same room after hours, in
+   neutral charcoal with a faint pool of light over each work.
+   ========================================================================== */
+
+/* Archivo for what's printed on the wall (labels, headings, the tabs);
+   controls and body text stay in the platform's own sans. One variable
+   file per subset serves every weight. */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../assets/fonts/archivo-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../assets/fonts/archivo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* -------------------------------------------------------------- tokens -- */
+
+:root {
+  /* Neutrals: a clean gallery white and graphite, the faintest cool lean,
+     so the screens and the accent trim carry the colour. */
+  --hue-neutral: 255;
+  --color-text: oklch(24% 0.006 255); /* graphite */
+  --color-text-muted: oklch(46% 0.008 255);
+  --color-bg: oklch(97.4% 0.002 255); /* the wall */
+  --color-surface: oklch(99.5% 0.001 255); /* label stock, fields, panels */
+  --color-rail: oklch(94.6% 0.004 255); /* a second layer: the side room */
+  --color-surface-tint: oklch(45% 0.01 255 / 7%);
+  --color-divider: oklch(45% 0.01 255 / 16%);
+  --color-shadow: oklch(25% 0.02 255 / 16%);
+  /* The trim: the strip under the screens and the flyout's pointer. Set
+     from the chosen accent by useApplyTheme; these are oak's, the default. */
+  --color-trim: oklch(74% 0.065 72);
+  --color-trim-edge: oklch(63% 0.07 65);
+  /* And oak's line tone, before useApplyTheme sets the chosen accent's
+     (App.css's own default is the old cyan). */
+  --color-signal: oklch(50% 0.08 62);
+  --color-signal-active: oklch(42% 0.08 60);
+  --color-glass: oklch(15% 0.003 255); /* a screen, off */
+
+  --color-live: oklch(55% 0.12 150);
+  --color-pending: oklch(64% 0.17 45); /* marker orange */
+  --color-pending-ink: oklch(50% 0.16 42); /* the same, dark enough to read as text */
+  --color-alert: oklch(52% 0.19 27);
+
+  --color-tile-bg: var(--color-glass);
+  --color-tile-text: var(--color-surface);
+
+  --font-display: "Archivo", var(--font-sans);
+  --radius-control: 4px;
+  --radius-panel: 6px;
+  --header-height: 3rem;
+
+  /* A work on the wall casts a soft shadow down and out; nothing else
+     on the page casts one, so the five screens are what stands off it. */
+  --shadow-work: 0 10px 22px -6px var(--color-shadow), 0 2px 4px oklch(25% 0.02 255 / 10%);
+  --shadow-float: 0 12px 32px oklch(25% 0.02 255 / 18%);
+
+  /* The lamp over each work: only after hours (see the dark tokens). */
+  --wall-lamp: transparent;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-text: oklch(92% 0.004 255);
+    --color-text-muted: oklch(72% 0.006 255);
+    --color-bg: oklch(21% 0.005 260);
+    --color-surface: oklch(25.5% 0.006 260);
+    --color-rail: oklch(18% 0.005 260);
+    --color-surface-tint: oklch(90% 0.01 255 / 7%);
+    --color-divider: oklch(90% 0.01 255 / 13%);
+    --color-shadow: oklch(5% 0.01 260 / 60%);
+    --color-glass: oklch(11% 0.003 260);
+    --color-signal: oklch(76% 0.08 72);
+    --color-signal-active: oklch(84% 0.07 74);
+    --color-live: oklch(72% 0.13 150);
+    --color-pending: oklch(72% 0.16 50);
+    --color-pending-ink: oklch(76% 0.15 52);
+    --color-alert: oklch(70% 0.17 27);
+    --shadow-work: 0 12px 26px -6px var(--color-shadow), 0 2px 4px oklch(5% 0.01 260 / 50%);
+    --shadow-float: 0 14px 36px oklch(5% 0.01 260 / 60%);
+    --wall-lamp: oklch(94% 0.01 250 / 7%);
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-text: oklch(92% 0.004 255);
+  --color-text-muted: oklch(72% 0.006 255);
+  --color-bg: oklch(21% 0.005 260);
+  --color-surface: oklch(25.5% 0.006 260);
+  --color-rail: oklch(18% 0.005 260);
+  --color-surface-tint: oklch(90% 0.01 255 / 7%);
+  --color-divider: oklch(90% 0.01 255 / 13%);
+  --color-shadow: oklch(5% 0.01 260 / 60%);
+  --color-glass: oklch(11% 0.003 260);
+  --color-signal: oklch(76% 0.08 72);
+  --color-signal-active: oklch(84% 0.07 74);
+  --color-live: oklch(72% 0.13 150);
+  --color-pending: oklch(72% 0.16 50);
+  --color-pending-ink: oklch(76% 0.15 52);
+  --color-alert: oklch(70% 0.17 27);
+  --shadow-work: 0 12px 26px -6px var(--color-shadow), 0 2px 4px oklch(5% 0.01 260 / 50%);
+  --shadow-float: 0 14px 36px oklch(5% 0.01 260 / 60%);
+  --wall-lamp: oklch(94% 0.01 250 / 7%);
+}
+
+/* ------------------------------------------------- the browser's parts -- */
+
+::selection {
+  background-color: oklch(64% 0.17 45 / 28%);
+  color: inherit;
+}
+
+input,
+textarea {
+  caret-color: var(--color-pending-ink);
+}
+
+/* --------------------------------------------------------- base controls -- */
+
+/* Controls are label stock pinned flat: a hairline edge, no shadow. Depth
+   belongs to the works on the wall. */
+input,
+select,
+button,
+textarea {
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-divider);
+  box-shadow: none;
+  transition:
+    border-color 0.15s ease-out,
+    background-color 0.15s ease-out;
+}
+
+input:hover,
+select:hover,
+button:hover {
+  border-color: color-mix(in oklch, var(--color-text) 38%, transparent);
+}
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible,
+textarea:focus-visible {
+  border-color: var(--color-signal);
+  outline: 2px solid var(--color-signal);
+  outline-offset: 1px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.destructive:hover,
+button.destructive:focus-visible {
+  outline-color: var(--color-alert);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+}
+
+.field-hint {
+  opacity: 1;
+  color: var(--color-text-muted);
+}
+
+/* ------------------------------------------------------------- top bar -- */
+
+.app-header {
+  min-height: var(--header-height);
+  gap: 0.5rem 1.25rem;
+  background-color: var(--color-bg);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.app-header-title {
+  gap: 0.25rem 1rem;
+}
+
+.app-header-title h1 {
+  font-size: var(--text-base);
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+
+/* The four spaces, set like the room names on a gallery's floor plan:
+   the one you're in carries a graphite rule under it. */
+.app-header-spaces[inert] {
+  opacity: 0.45;
+}
+
+.space-tabs {
+  display: flex;
+  align-items: stretch;
+  align-self: stretch;
+  gap: 0.25rem;
+  margin-left: 0.75rem;
+}
+
+.space-tab {
+  position: relative;
+  padding: 0 0.75rem;
+  min-height: var(--header-height);
+  border: none;
+  border-radius: 0;
+  background: none;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.space-tab::after {
+  content: "";
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: -1px;
+  height: 2px;
+  background-color: transparent;
+  transition: background-color 0.15s ease-out;
+}
+
+.space-tab:hover {
+  color: var(--color-text);
+  background: none;
+}
+
+.space-tab[aria-selected="true"] {
+  color: var(--color-text);
+  font-weight: 650;
+}
+
+.space-tab[aria-selected="true"]::after {
+  background-color: var(--color-signal);
+}
+
+.space-tab:focus-visible {
+  outline-offset: -6px;
+}
+
+.app-header-actions {
+  gap: 0.75rem;
+}
+
+/* Profile: the name of the one the screens match, as a quiet button. */
+.profile-menu {
+  position: relative;
+}
+
+.profile-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2rem;
+  padding: 0 0.7rem;
+  font-size: var(--text-sm);
+  background-color: transparent;
+}
+
+.profile-menu-trigger-label {
+  color: var(--color-text-muted);
+}
+
+.profile-menu-trigger-name {
+  font-weight: 600;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-menu-trigger svg {
+  align-self: center;
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.7;
+}
+
+.profile-menu-trigger[aria-expanded="true"] {
+  background-color: var(--color-surface-tint);
+}
+
+.profile-menu-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  width: 320px;
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  padding: 0.9rem;
+  box-sizing: border-box;
+  text-align: left;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-float);
+}
+
+.profile-menu-panel[hidden] {
+  display: none;
+}
+
+.profile-menu-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.profile-menu-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.profile-menu-heading h2 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* Apply: the one filled button, in graphite ink. The count rides on it
+   in marker orange, the colour every unapplied change on the wall wears. */
+.apply-controls-apply {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  height: 2rem;
+  padding: 0 0.6rem 0 0.9rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  background-color: var(--color-text);
+  color: var(--color-bg);
+  border-color: var(--color-text);
+}
+
+.apply-controls-apply:hover,
+.apply-controls-apply:focus-visible {
+  background-color: var(--color-signal-active);
+  border-color: var(--color-signal-active);
+  color: var(--color-bg);
+}
+
+.apply-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.3rem;
+  height: 1.3rem;
+  padding: 0 0.3rem;
+  box-sizing: border-box;
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0;
+  background-color: var(--color-pending);
+  color: oklch(20% 0.03 45);
+}
+
+.apply-controls .icon-button {
+  width: 2rem;
+  height: 2rem;
+  background: none;
+}
+
+.apply-controls-idle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  opacity: 1;
+  color: var(--color-text-muted);
+}
+
+/* ------------------------------------------------------------ state marks -- */
+
+/* What the orb has, said with a shape as well as a colour: filled for on
+   the orb, a hollow orange ring for changed here and not applied yet. */
+.state-mark {
+  display: inline-block;
+  flex-shrink: 0;
+  align-self: center;
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background-color: color-mix(in oklch, var(--color-text) 40%, transparent);
+}
+
+.state-mark-changed {
+  background-color: transparent;
+  border: 2px solid var(--color-pending);
+}
+
+/* ------------------------------------------------------- connected body -- */
+
+.app-body.app-body-connected {
+  padding: 0;
+  overflow: hidden;
+  display: block;
+}
+
+.space,
+.editor-page {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+/* --------------------------------------------------------- screens space -- */
+
+/* The wall across the top left with the shelf under it (the Library items
+   that fit the selected screen), and down the right a panel with what that
+   screen shows and its settings. On a narrow window the panel drops below
+   the shelf. */
+.screens-space {
+  min-height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "wall settings"
+    "shelf settings";
+}
+
+.screens-space .screen-editor {
+  grid-area: settings;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  border-top: none;
+  background-color: var(--color-rail);
+  border-left: 1px solid var(--color-divider);
+}
+
+.wall {
+  grid-area: wall;
+  position: relative;
+  padding: 2rem 2rem 0;
+  background-color: var(--color-bg);
+}
+
+/* The shelf the works sit above: a strip of the accent's trim along the
+   wall's foot. */
+.wall::after {
+  content: "";
+  display: block;
+  height: 8px;
+  margin: 0 -2rem;
+  background-color: var(--color-trim);
+  border-bottom: 1px solid var(--color-trim-edge);
+}
+
+.wall .screen-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1.25rem;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 0 1.75rem;
+  overflow: visible;
+}
+
+.wall .screen-tile {
+  width: auto;
+  min-width: 0;
+  gap: 0.85rem;
+  border: none;
+  background: none;
+  padding: 0;
+  outline: none;
+}
+
+.wall .screen-tile-circle {
+  width: 100%;
+  max-width: 150px;
+  height: auto;
+  aspect-ratio: 1;
+  background-color: var(--color-glass);
+  box-shadow: var(--shadow-work);
+  transition:
+    transform 0.35s var(--ease-out),
+    box-shadow 0.35s var(--ease-out);
+}
+
+/* After hours, a lamp over each work pools light on the wall above and
+   behind it, fading out before the label. */
+.wall .screen-grid {
+  isolation: isolate;
+}
+
+.wall .screen-tile {
+  position: relative;
+}
+
+.wall .screen-tile::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -18%;
+  right: -18%;
+  top: -2rem;
+  height: 78%;
+  background: radial-gradient(ellipse 50% 70% at 50% 0%, var(--wall-lamp), transparent 100%);
+  pointer-events: none;
+}
+
+.wall .screen-tile:hover .screen-tile-circle {
+  transform: translateY(-3px);
+}
+
+.wall .screen-tile-selected .screen-tile-circle,
+.wall .screen-tile-selected:focus-visible .screen-tile-circle {
+  box-shadow:
+    0 0 0 5px var(--color-bg),
+    0 0 0 7px var(--color-signal),
+    var(--shadow-work);
+}
+
+.wall .screen-tile:focus-visible .screen-tile-circle {
+  box-shadow:
+    0 0 0 4px var(--color-bg),
+    0 0 0 6px var(--color-signal),
+    var(--shadow-work);
+}
+
+/* While one is picked the others stay at full strength: on a wall, every
+   work is still a work. */
+.screen-grid-has-selection .screen-tile:not(.screen-tile-selected) .screen-preview {
+  opacity: 1;
+}
+
+/* The wall label: small printed card stock under the work. */
+.wall-label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  max-width: 150px;
+  box-sizing: border-box;
+  padding: 0.4rem 0.55rem 0.45rem;
+  text-align: left;
+  font-family: var(--font-display);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 2px;
+  transition: border-color 0.15s ease-out;
+}
+
+.screen-tile-selected .wall-label {
+  border-color: color-mix(in oklch, var(--color-signal) 70%, transparent);
+}
+
+.wall-label-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.wall-label-index {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.wall-label-control {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.wall-label-detail {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  color: var(--color-text-muted);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.wall-label-feed {
+  font-family: var(--font-mono);
+}
+
+.screen-tile-dirty .wall-label-detail {
+  color: var(--color-pending-ink);
+}
+
+/* The flyout reuses the screen row at a much smaller size: the label keeps
+   its number and control, and drops the second line and the card. */
+.flyout .wall-label {
+  padding: 0;
+  border: none;
+  background: none;
+  align-items: center;
+}
+
+.flyout .wall-label-detail {
+  display: none;
+}
+
+/* ---------------------------------------------------- what it shows -- */
+
+.screens-space .screen-editor-picker {
+  padding: 1.5rem 1.5rem 1.25rem;
+  gap: 0.9rem;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.screen-editor h3 {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 650;
+}
+
+.control-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.control-picker-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.control-picker-group-label {
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.control-picker-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.35rem;
+}
+
+.control-picker-option {
+  height: 2.5rem;
+  padding: 0 0.6rem 0 0.35rem;
+  font-size: var(--text-sm);
+  background-color: var(--color-surface);
+}
+
+.control-picker-option-selected,
+.control-picker-option-selected:hover {
+  border-color: var(--color-signal);
+  background-color: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-signal);
+  font-weight: 650;
+}
+
+/* ------------------------------------------------------ settings panel -- */
+
+.screens-space .screen-editor-settings {
+  padding: 1.25rem 1.5rem 2rem;
+  gap: 1rem;
+}
+
+.screen-editor-header {
+  min-height: 2rem;
+}
+
+.screen-editor-discard {
+  font-size: var(--text-sm);
+  padding: 0.3em 0.7em;
+  background: none;
+}
+
+@media (max-width: 900px) {
+  .screens-space {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "wall"
+      "shelf"
+      "settings";
+  }
+
+  .screens-space .screen-editor {
+    border-left: none;
+    border-top: 1px solid var(--color-divider);
+  }
+
+  .wall .screen-grid {
+    gap: 0.75rem;
+  }
+}
+
+/* -------------------------------------------------------------- shelf -- */
+
+/* On the shelf: the Library items the selected screen can show, as round
+   works waiting to be hung. The one on the screen now is ringed. */
+.shelf {
+  grid-area: shelf;
+  padding: 1.25rem 2rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.shelf-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.shelf-heading h3 {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.shelf-count {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.shelf-rack {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 1rem 0.75rem;
+}
+
+.shelf-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.35rem 0.25rem;
+  border: none;
+  background: none;
+  font-size: var(--text-xs);
+}
+
+.shelf-item:hover {
+  background: none;
+}
+
+.shelf-thumb {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  background-color: var(--color-glass);
+  box-shadow: 0 6px 14px -4px var(--color-shadow);
+  transition: transform 0.3s var(--ease-out);
+}
+
+.shelf-item:hover .shelf-thumb {
+  transform: translateY(-2px);
+}
+
+.shelf-item[aria-pressed="true"] .shelf-thumb {
+  box-shadow:
+    0 0 0 3px var(--color-bg),
+    0 0 0 5px var(--color-signal),
+    0 6px 14px -4px var(--color-shadow);
+}
+
+.shelf-item[aria-pressed="true"] .shelf-name {
+  font-weight: 650;
+  color: var(--color-text);
+}
+
+.shelf-name {
+  max-width: 100%;
+  font-family: var(--font-display);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shelf-item-new .shelf-thumb {
+  background: none;
+  box-shadow: none;
+  border: 1px dashed color-mix(in oklch, var(--color-text) 35%, transparent);
+}
+
+.shelf-item-new svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+
+.shelf-empty .field-hint {
+  max-width: 46ch;
+}
+
+/* ------------------------------------------------------- editor page -- */
+
+/* A drawing or a clock face, opened full-window from a screen or the
+   Library: it rises into place over the space it came from. */
+.editor-page {
+  padding: 1.25rem 2rem 3rem;
+  animation: editor-rise 0.4s var(--ease-out);
+}
+
+@keyframes editor-rise {
+  from {
+    transform: translateY(14px);
+    opacity: 0.4;
+  }
+}
+
+.editor-page .editor-stage {
+  border-top: none;
+  padding-top: 0;
+  max-width: 1200px;
+  margin: 0 auto;
+  gap: 1.25rem;
+}
+
+.editor-header {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.editor-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+  height: 2rem;
+  padding: 0 0.75rem 0 0.45rem;
+  font-size: var(--text-sm);
+}
+
+.editor-back.destructive {
+  padding-left: 0.75rem;
+}
+
+.editor-back svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.editor-trail ol {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-display);
+}
+
+.editor-trail li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.editor-trail li + li::before {
+  content: "/";
+  color: var(--color-divider);
+}
+
+.editor-trail h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+}
+
+/* ------------------------------------------------- the other spaces -- */
+
+.space-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.75rem 2rem 2.5rem;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.space-heading {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* ---------------------------------------------------------- status bar -- */
+
+.status-bar {
+  background-color: var(--color-bg);
+  color: var(--color-text-muted);
+}
+
+.status-bar-item:first-child {
+  color: var(--color-text);
+}
+
+/* --------------------------------------------------------------- motion -- */
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-page {
+    animation: none;
+  }
+
+  .wall .screen-tile-circle {
+    transition: none;
+  }
+
+  .wall .screen-tile:hover .screen-tile-circle {
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------ editor details -- */
+
+/* Six shape buttons wrap instead of running off a narrower window. */
+.drawing-tools {
+  flex-wrap: wrap;
+}
+
+.drawing-tools button {
+  padding: 0.45em 0.8em;
+}
+
+
+/* On a narrow window the top bar keeps to one row: the app's name goes
+   (the icon still opens its menu), the spaces and Apply stay. */
+@media (max-width: 860px) {
+  .app-shell.has-status-bar .app-header-title h1 {
+    display: none;
+  }
+
+  .space-tabs {
+    margin-left: 0;
+  }
+
+  .profile-menu-trigger-label {
+    display: none;
+  }
+}
+
+/* A closed drawer waits off the window's right edge; its shadow must not
+   wait with it, or it shades the edge of whatever's open. */
+.profiles-drawer:not(.profiles-drawer-open) {
+  box-shadow: none;
+}
+
+@media (max-width: 860px) {
+  .apply-controls-idle {
+    font-size: 0;
+    gap: 0;
+  }
+
+  .apply-controls-idle .state-mark {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+/* ---------------------------------------------- top bar, second pass -- */
+
+.apply-controls-discard {
+  height: 2rem;
+  padding: 0 0.75rem;
+  font-size: var(--text-sm);
+  background: none;
+}
+
+.topbar-device {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------ settle motion -- */
+
+/* A screen whose content changes settles onto the wall: a short lift and
+   drop, once, from where it already is. */
+.wall .screen-tile-circle {
+  animation: screen-settle 0.45s var(--ease-out);
+}
+
+@keyframes screen-settle {
+  from {
+    transform: translateY(-6px);
+  }
+}
+
+/* Back from an editor, the space it covered settles back into place. */
+.space-returning {
+  animation: space-return 0.35s var(--ease-out);
+}
+
+@keyframes space-return {
+  from {
+    transform: translateY(-10px);
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wall .screen-tile-circle,
+  .space-returning {
+    animation: none;
+  }
+}
+
+/* -------------------------------------------- narrow top bar, one row -- */
+
+@media (max-width: 1000px) {
+  .topbar-device {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .app-header {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .app-header-title {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .space-tab {
+    padding: 0 0.5rem;
+  }
+
+  .space-tab::after {
+    left: 0.5rem;
+    right: 0.5rem;
+  }
+
+  .app-header-actions {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+  }
+
+  .apply-controls-discard {
+    padding: 0 0.5rem;
+  }
+
+  .profile-menu-trigger-name {
+    max-width: 6rem;
+  }
+}
+
+/* ------------------------------------------ what it shows, compact -- */
+
+.screen-editor-shows {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+
+.screen-editor-shows h3 {
+  margin-right: auto;
+}
+
+.screen-editor-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 650;
+}
+
+.screen-editor-current-preview {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.screen-editor-change {
+  height: 2rem;
+  padding: 0 0.75rem;
+  font-size: var(--text-sm);
+  background: none;
+}
+
+.screen-editor-picker .control-picker {
+  align-self: stretch;
+  width: 100%;
+}
+
+.apply-controls .apply-controls-discard {
+  height: 2rem;
+  padding: 0 0.75rem;
+  font-size: var(--text-sm);
+}
+
+/* The top bar fits one row at the default window: the app's name gives
+   way first, then the device (the status bar still names it). */
+@media (max-width: 1240px) {
+  /* Only while connected: the connect screen has no tabs to make room for. */
+  .app-shell.has-status-bar .app-header-title h1 {
+    display: none;
+  }
+}
+
+.screen-editor-picker .control-picker-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.screens-space .screen-editor {
+  align-items: stretch;
+}
+
+.apply-controls button {
+  white-space: nowrap;
+}
+
+/* Narrow window: the spaces take a row of their own under the bar, so
+   Apply and the window's own buttons keep the top-right corner. */
+@media (max-width: 860px) {
+  .app-header {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .app-header-title {
+    display: contents;
+  }
+
+  .app-header-actions {
+    margin-left: auto;
+  }
+
+  .app-header-spaces {
+    order: 3;
+    flex-basis: 100%;
+    border-top: 1px solid var(--color-divider);
+  }
+
+  .space-tab {
+    min-height: 2.5rem;
+  }
+
+  .apply-word {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------- library -- */
+
+/* The Library: a collection's works hung in a grid, each with its label,
+   and the picked one's details in a side room down the right, the same
+   arrangement as the Screens space. */
+.library-space {
+  min-height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.library-bar {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  padding: 1.5rem 2rem 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.library-bar .space-heading {
+  padding-bottom: 0.7rem;
+}
+
+.library-tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.library-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem 0.8rem;
+  border: none;
+  border-radius: 0;
+  background: none;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.library-tab:hover {
+  background: none;
+  color: var(--color-text);
+}
+
+.library-tab::after {
+  content: "";
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: -1px;
+  height: 2px;
+}
+
+.library-tab[aria-selected="true"] {
+  color: var(--color-text);
+  font-weight: 650;
+}
+
+.library-tab[aria-selected="true"]::after {
+  background-color: var(--color-signal);
+}
+
+.library-tab-count {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.library-body,
+.library-collection {
+  min-height: 0;
+}
+
+.library-collection {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+}
+
+.library-rack-wrap {
+  padding: 2rem 2rem 2.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.library-empty {
+  max-width: 52ch;
+}
+
+.library-rack {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 1.75rem 1.25rem;
+  align-items: start;
+}
+
+.library-work {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  outline: none;
+}
+
+.library-work:hover {
+  background: none;
+}
+
+.library-work-disc {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  overflow: hidden;
+  background-color: var(--color-glass);
+  box-shadow: var(--shadow-work);
+  transition: transform 0.3s var(--ease-out);
+}
+
+.library-work-disc > * {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.library-work:hover .library-work-disc {
+  transform: translateY(-3px);
+}
+
+.library-work[aria-selected="true"] .library-work-disc {
+  box-shadow:
+    0 0 0 5px var(--color-bg),
+    0 0 0 7px var(--color-signal),
+    var(--shadow-work);
+}
+
+.library-work:focus-visible .library-work-disc {
+  box-shadow:
+    0 0 0 4px var(--color-bg),
+    0 0 0 6px var(--color-signal),
+    var(--shadow-work);
+}
+
+.library-work-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  width: 100%;
+  max-width: 132px;
+  box-sizing: border-box;
+  padding: 0.35rem 0.5rem 0.4rem;
+  font-family: var(--font-display);
+  text-align: left;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 2px;
+}
+
+.library-work[aria-selected="true"] .library-work-label {
+  border-color: color-mix(in oklch, var(--color-signal) 70%, transparent);
+}
+
+.library-work-name {
+  font-size: var(--text-sm);
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-work-new .library-work-disc {
+  background: none;
+  box-shadow: none;
+  border: 1px dashed color-mix(in oklch, var(--color-text) 35%, transparent);
+}
+
+.library-work-new svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.library-work-new .library-work-label {
+  border-style: dashed;
+  background: none;
+}
+
+.library-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 2rem 1.5rem;
+  background-color: var(--color-rail);
+  border-left: 1px solid var(--color-divider);
+}
+
+.library-detail-preview {
+  align-self: center;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  overflow: hidden;
+  background-color: var(--color-glass);
+  box-shadow: var(--shadow-work);
+  margin-bottom: 0.5rem;
+}
+
+.library-detail-preview > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.library-facts {
+  margin: -0.25rem 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.library-hang {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.library-hang-screen {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  font-size: var(--text-sm);
+}
+
+.library-hang-screen[aria-pressed="true"] {
+  background-color: var(--color-text);
+  border-color: var(--color-text);
+  color: var(--color-bg);
+}
+
+.library-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex-basis: 100%;
+}
+
+.library-detail .button-row {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 860px) {
+  .library-collection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .library-detail {
+    border-left: none;
+    border-top: 1px solid var(--color-divider);
+  }
+
+  .library-bar,
+  .library-rack-wrap {
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .library-work-disc {
+    transition: none;
+  }
+}
+
+/* The grid and the details panel scroll apart, so the panel's actions
+   (and a delete's confirm) stay in reach beside a long collection. */
+.space:has(> .library-space) {
+  overflow: hidden;
+}
+
+.library-space {
+  height: 100%;
+}
+
+.library-body {
+  overflow: hidden;
+}
+
+.library-rack-wrap,
+.library-detail {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (max-width: 860px) {
+  .space:has(> .library-space) {
+    overflow-y: auto;
+  }
+
+  .library-space,
+  .library-collection {
+    height: auto;
+  }
+
+  .library-body,
+  .library-rack-wrap,
+  .library-detail {
+    overflow: visible;
+  }
+}
+
+.library-detail > * {
+  flex-shrink: 0;
+}
+
+/* "Screen N shows" with Change at the right; what it shows on the line
+   under, so a long control name never pushes Change onto a line alone. */
+.screen-editor-current {
+  order: 3;
+  flex-basis: 100%;
+}
+
+/* Where a work is, in the label and the details: a filled mark for the
+   screens the orb has, a hollow orange one (and marker ink) for screens
+   it's only on in a change not applied yet. */
+.library-where {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.library-where-applied::before,
+.library-where-waiting::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+
+.library-where-applied::before {
+  background-color: color-mix(in oklch, var(--color-text) 45%, transparent);
+}
+
+.library-where-waiting {
+  color: var(--color-pending-ink);
+}
+
+.library-where-waiting::before {
+  border: 2px solid var(--color-pending);
+}
+
+.library-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.library-facts .library-where {
+  font-size: var(--text-sm);
+}
+
+/* A screen the work is hung on only in the draft: pressed, in marker. */
+.library-hang-screen.library-hang-waiting[aria-pressed="true"] {
+  background-color: transparent;
+  border: 2px solid var(--color-pending);
+  color: var(--color-pending-ink);
+}
+
+.library-crop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.library-delete {
+  align-self: flex-start;
+}
+
+/* --------------------------------------------------------------- feeds -- */
+
+/* Feeds: the live numbers as a list that keeps updating, the picked one's
+   reading at full size in the side room (the Library's arrangement). */
+.feeds-space {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.space:has(> .feeds-space) {
+  overflow: hidden;
+}
+
+.feeds-space .library-bar {
+  align-items: baseline;
+  padding-bottom: 0.9rem;
+}
+
+.feeds-space .library-bar .space-heading {
+  padding-bottom: 0;
+}
+
+.feeds-space-intro {
+  margin: 0;
+}
+
+.feeds-list-wrap {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1.25rem 2rem 2.5rem;
+}
+
+/* Every row, and the head, share one set of columns. */
+.feeds-list-head,
+.feed-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem minmax(4rem, 7rem) 3rem minmax(7rem, 9.5rem);
+  align-items: center;
+  gap: 1rem;
+}
+
+.feeds-list-head {
+  padding: 0 0.75rem 0.5rem;
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.feeds-list-num {
+  text-align: right;
+}
+
+.feeds-group {
+  margin: 1.25rem 0 0.35rem;
+  padding: 0 0.75rem;
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.feeds-group-empty {
+  padding: 0 0.75rem;
+  max-width: 52ch;
+}
+
+.feed-row {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.4rem 0.75rem;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid var(--color-divider);
+  border-radius: 0;
+  background: none;
+}
+
+.feed-row:hover {
+  background-color: var(--color-surface-tint);
+}
+
+.feed-row[aria-selected="true"] {
+  background-color: var(--color-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-signal) 70%, transparent);
+}
+
+/* A quiet feed (or one nothing posts) steps back in muted ink, which
+   still reads at body contrast; only the bar, which carries no text,
+   fades further. */
+.feed-row-quiet .feed-row-id,
+.feed-row-quiet .feed-row-value {
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.feed-row-quiet .feed-row-bar {
+  opacity: 0.45;
+}
+
+.feed-row-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.feed-row-id {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-row-label {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.feed-row-value {
+  min-width: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  text-align: right;
+  /* A long number is cut, never spilled into the range bar beside it. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-row-bar,
+.feed-reading-bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--color-surface-tint);
+  overflow: hidden;
+}
+
+.feed-row-bar > span,
+.feed-reading-bar > span {
+  display: block;
+  height: 100%;
+  background-color: var(--color-text);
+  transition: width 0.6s var(--ease-out);
+}
+
+.feed-row-age {
+  font-size: var(--text-xs);
+  text-align: right;
+  color: var(--color-text-muted);
+}
+
+.feed-row-where {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+/* The picked feed, read at full size. */
+.feed-reading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-bottom: 0.25rem;
+}
+
+.feed-reading-id {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.feed-reading-value {
+  font-size: 3rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.feed-reading-label {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.feed-reading-bar {
+  height: 6px;
+  margin-top: 0.5rem;
+}
+
+.feed-reading-range {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+/* Gone quiet: said in graphite at weight, not in the marker orange, which
+   only ever means a change not on the orb yet. */
+.feed-quiet-note {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.feed-reading-quiet .feed-reading-value {
+  color: var(--color-text-muted);
+}
+
+.feed-reading-quiet .feed-reading-bar > span {
+  background-color: var(--color-text-muted);
+}
+
+/* How another app adds one: under the details, set off by a hairline. */
+.feeds-own {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-top: auto;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-divider);
+}
+
+.feeds-own h3 {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.feeds-own .feeds-example {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.6rem 0.7rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  /* One command on one line, scrolled sideways rather than broken mid-argument. */
+  white-space: pre;
+  overflow-x: auto;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-control);
+  user-select: text;
+}
+
+/* A gauge's shelf: each feed a disc with its live reading. */
+.shelf-thumb-reading {
+  color: var(--color-surface);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+:root[data-theme="dark"] .shelf-thumb-reading {
+  color: var(--color-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .shelf-thumb-reading {
+    color: var(--color-text);
+  }
+}
+
+@media (max-width: 860px) {
+  .space:has(> .feeds-space) {
+    overflow-y: auto;
+  }
+
+  .feeds-space {
+    height: auto;
+  }
+
+  .feeds-list-wrap {
+    overflow: visible;
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
+
+  .feeds-list-head,
+  .feed-row {
+    grid-template-columns: minmax(0, 1fr) 4rem 3rem minmax(6rem, 8rem);
+  }
+
+  .feeds-list-head > :nth-child(3),
+  .feed-row-bar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-row-bar > span,
+  .feed-reading-bar > span {
+    transition: none;
+  }
+}
+
+/* ----------------------------------------------------------------- orb -- */
+
+/* The orb's record: the bar names it and holds what you can do to the
+   connection; under it, sections set like a collection's object record,
+   each a heading over label/value pairs, divided by hairlines. */
+.orb-bar {
+  align-items: center;
+  padding-bottom: 0.9rem;
+}
+
+.orb-bar .space-heading {
+  padding-bottom: 0;
+}
+
+.orb-bar-address {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.orb-bar-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.orb-bar-actions button {
+  height: 2rem;
+  padding: 0 0.8rem;
+  font-size: var(--text-sm);
+}
+
+.orb-record {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 1100px;
+  padding: 0 2rem 2.5rem;
+}
+
+.orb-record-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.5rem 2rem 1.75rem 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.orb-record-right {
+  padding-left: 2rem;
+  border-left: 1px solid var(--color-divider);
+}
+
+.orb-record-wide {
+  grid-column: 1 / -1;
+}
+
+.orb-record-section h3 {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.orb-facts {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.55rem 1.25rem;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.orb-facts dt {
+  color: var(--color-text-muted);
+}
+
+.orb-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+  margin: 0;
+}
+
+.orb-facts-aside {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.orb-signal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* The controls this firmware was built with, as the labels a collection
+   prints for what it holds. */
+.orb-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Printed tags, not controls: small, flat, no edge to press. */
+.orb-controls li {
+  padding: 0.15rem 0.45rem;
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background-color: var(--color-surface-tint);
+  border-radius: 2px;
+}
+
+@media (max-width: 860px) {
+  .orb-record {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 1.25rem 2rem;
+  }
+
+  .orb-record-right {
+    padding-left: 0;
+    border-left: none;
+  }
+
+  .orb-bar-actions {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+}
+
+/* -------------------------------------------------------------- flyout -- */
+
+/* The tray flyout: the same wall at a quick visit's size. The name of the
+   orb, profiles as quiet tags, the five screens on the wall with the oak
+   strip under them and a small oak pointer under the picked one, then that
+   screen's settings in the side room's tone, and Apply along the foot. */
+.flyout-header {
+  padding: 0.6rem 0.6rem 0.4rem 1rem;
+}
+
+.flyout-host {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 650;
+}
+
+.flyout-signal {
+  color: var(--color-text-muted);
+}
+
+.flyout-profiles {
+  padding: 0 1rem 0.75rem;
+}
+
+.flyout-profile {
+  height: 1.75rem;
+  padding: 0 0.65rem;
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background-color: transparent;
+}
+
+.flyout-profile-active,
+.flyout-profile-active:hover {
+  color: var(--color-bg);
+  background-color: var(--color-text);
+  border-color: var(--color-text);
+}
+
+/* The wall: the page's own ground, the oak strip at its foot. */
+.flyout-device {
+  z-index: 1;
+  --color-bg: var(--flyout-page);
+  padding: 0.9rem 0.75rem 0.8rem;
+  background-color: var(--flyout-page);
+  border-top: none;
+  border-bottom: 6px solid var(--color-trim);
+}
+
+/* The pointer: an oak tab under the picked screen, hanging from the strip
+   into the side room below. */
+.flyout-device::after {
+  bottom: -22px;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  background: none;
+  border: 8px solid transparent;
+  border-top-color: var(--color-trim);
+  left: calc(0.75rem + (var(--i) + 0.5) * (100% - 1.5rem) / 5);
+  z-index: 2;
+}
+
+.flyout .screen-editor {
+  align-items: stretch;
+}
+
+.flyout .screen-tile {
+  gap: 0.5rem;
+}
+
+.flyout .screen-tile-circle,
+.flyout .wall .screen-tile-circle {
+  width: 58px;
+  height: 58px;
+  box-shadow: 0 6px 12px -4px var(--color-shadow);
+}
+
+.flyout .screen-tile-selected .screen-tile-circle {
+  box-shadow:
+    0 0 0 3px var(--flyout-page),
+    0 0 0 5px var(--color-signal),
+    0 6px 12px -4px var(--color-shadow);
+}
+
+/* The label at this size: the number and the control, two lines at most;
+   a change not applied puts the hollow mark and marker ink on it. */
+.flyout .wall-label {
+  max-width: none;
+  gap: 0;
+  padding: 0 0.15rem;
+  text-align: center;
+}
+
+.flyout .wall-label-title {
+  display: block;
+  font-size: var(--text-xs);
+  line-height: 1.25;
+}
+
+.flyout .wall-label-index {
+  margin-right: 0.2rem;
+}
+
+.flyout .wall-label-control {
+  display: inline;
+  font-size: var(--text-xs);
+  overflow-wrap: normal;
+  hyphens: auto;
+}
+
+.flyout .wall-label .state-mark {
+  display: none;
+}
+
+.flyout .wall-label .state-mark-changed {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 0.25rem;
+  vertical-align: 1px;
+}
+
+.flyout .screen-tile-dirty .wall-label-control {
+  color: var(--color-pending-ink);
+}
+
+/* The side room: the picked screen's settings and the feeds. */
+.flyout-sheet {
+  background-color: var(--color-rail);
+}
+
+.flyout .screen-editor-picker {
+  border-bottom: 1px solid var(--color-divider);
+  padding-bottom: 1rem;
+}
+
+.flyout-feeds-heading {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.feeds-panel-row {
+  border: none;
+  border-radius: var(--radius-control);
+}
+
+.feeds-panel-row-shown {
+  box-shadow: inset 0 0 0 1px var(--color-signal);
+}
+
+/* Apply along the foot, as in the top bar: Discard all, then the filled
+   Apply with its orange count. */
+.flyout-bar {
+  padding: 0.6rem 1rem;
+  background-color: var(--flyout-page);
+}
+
+.flyout-bar-actions button {
+  height: 2.25rem;
+}
+
+.flyout-bar-actions .apply-controls-apply {
+  justify-content: center;
+  height: 2.25rem;
+  padding: 0 0.9rem;
+}
+
+.flyout-bar-actions .apply-controls-discard {
+  padding: 0 0.8rem;
+  background: none;
+}
+
+.flyout-bar .apply-controls-idle {
+  font-size: var(--text-sm);
+}
+
+/* The shelf in the flyout: the same rack, at the side room's width. */
+.flyout .shelf {
+  padding: 0 0 1rem;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.flyout .shelf-rack {
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 0.75rem 0.5rem;
+}
+
+.flyout .shelf-thumb {
+  width: 52px;
+  height: 52px;
+}
+
+/* The flyout is always narrower than the main window's 860px break, so it
+   takes back what that break does to the idle note. */
+.flyout-bar .apply-controls-idle {
+  gap: 0.45rem;
+}
+
+.flyout-bar .apply-controls-idle .state-mark {
+  width: 9px;
+  height: 9px;
+}
+
+/* Shelf names wrap to two centred lines, as the wall labels do. */
+.flyout .shelf-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+
+/* The record's picture: the five screens as the orb has them now, small,
+   hung in a row like the wall's, with their numbers under them. */
+.orb-portrait-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 112px));
+  gap: 1rem;
+}
+
+.orb-portrait-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  min-width: 0;
+}
+
+.orb-portrait-disc {
+  display: block;
+  width: 100%;
+  max-width: 72px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background-color: var(--color-glass);
+  box-shadow: 0 6px 14px -4px var(--color-shadow);
+}
+
+.orb-portrait-screen figcaption {
+  max-width: 100%;
+  line-height: 1.3;
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+/* A new reading settles into place: a short drop from a touch above,
+   the wall's settle at the size of a number. */
+.feed-reading-value {
+  animation: reading-settle 0.4s var(--ease-out);
+}
+
+@keyframes reading-settle {
+  from {
+    transform: translateY(-4px);
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-reading-value {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------- app menu -- */
+
+/* The app menu (the icon at the top left) is a menu, not a stack of
+   buttons: full-width rows with no edge, a wash on hover and keyboard
+   focus, a hairline between the orb's actions and the app's. */
+.settings-menu-panel {
+  gap: 0;
+  min-width: 210px;
+  padding: 0.35rem;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-float);
+}
+
+.settings-menu-panel [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  height: 2.1rem;
+  padding: 0 0.65rem;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-align: left;
+}
+
+.settings-menu-panel [role="menuitem"]:hover,
+.settings-menu-panel [role="menuitem"]:focus-visible {
+  background-color: var(--color-surface-tint);
+  outline: none;
+}
+
+.settings-menu-panel [role="menuitem"]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-signal);
+}
+
+.settings-menu-panel [role="menuitem"]:disabled {
+  background: none;
+}
+
+.settings-menu-divider {
+  margin: 0.3rem 0.35rem;
+}
+
+/* ------------------------------------------------- appearance panel -- */
+
+.theme-control-panel {
+  width: 248px;
+  gap: 1rem;
+  padding: 0.9rem 1rem 1rem;
+}
+
+.theme-control-heading h2 {
+  font-size: var(--text-md);
+  font-weight: 650;
+}
+
+.settings-menu-back {
+  align-self: flex-start;
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  border: none;
+  background: none;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.settings-menu-back:hover {
+  background-color: var(--color-surface-tint);
+}
+
+.theme-control-section-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.theme-accent-name {
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.theme-mode-button {
+  height: 2rem;
+  padding: 0 0.6rem;
+  font-size: var(--text-sm);
+  background: none;
+}
+
+.theme-mode-button-active,
+.theme-mode-button-active:hover {
+  background-color: var(--color-text);
+  border-color: var(--color-text);
+  color: var(--color-bg);
+}
+
+.theme-accent-group {
+  gap: 0.45rem;
+}
+
+.theme-accent-swatch {
+  width: 28px;
+  height: 28px;
+  border: none;
+}
+
+.theme-accent-swatch-active {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-text);
+}
+
+/* The preview: three screens over a strip of the trim, the middle one
+   ringed as picked. */
+.theme-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding-top: 0.9rem;
+}
+
+.theme-preview-wall {
+  display: flex;
+  justify-content: center;
+  gap: 0.9rem;
+  padding: 0.6rem 0 0.7rem;
+  background-color: var(--color-bg);
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+}
+
+.theme-preview-disc {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--color-glass);
+  box-shadow: 0 4px 10px -3px var(--color-shadow);
+}
+
+.theme-preview-disc svg {
+  width: 22px;
+  height: 22px;
+  color: oklch(85% 0.1 90);
+}
+
+.theme-preview-disc-picked {
+  box-shadow:
+    0 0 0 3px var(--color-bg),
+    0 0 0 5px var(--color-signal),
+    0 4px 10px -3px var(--color-shadow);
+}
+
+.theme-preview-strip {
+  display: block;
+  height: 6px;
+  background-color: var(--color-trim);
+  border-bottom: 1px solid var(--color-trim-edge);
+  margin-bottom: 0.6rem;
+}
+
+/* A moment in the list (a reset time) has no range: its bar column stays
+   empty rather than drawing a meaningless full bar. */
+.feed-row-bar[hidden] {
+  display: block;
+  visibility: hidden;
+}

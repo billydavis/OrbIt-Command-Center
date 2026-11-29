@@ -10,7 +10,7 @@ interface SaveProfileDialogProps {
   onClose: () => void;
 }
 
-// The form only; the rail's Profiles heading has the button that shows it
+// The form only; the profile menu's heading has the button that shows it
 // (ProfileList.tsx).
 export function SaveProfileDialog({ onClose }: SaveProfileDialogProps) {
   const draft = useLayoutDraftStore((s) => s.draft);

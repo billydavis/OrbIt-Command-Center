@@ -38,7 +38,7 @@ export function TickerForm({ initialParams, onChange }: ControlFormProps) {
         <input type="number" {...register("pollIntervalSeconds")} />
       </label>
       <p className="field-hint">
-        Device clamps this up to a 300s floor to stay within twelvedata's free-tier budget.
+        The orb checks at most every 5 minutes, to stay within the price service's free allowance.
       </p>
     </div>
   );

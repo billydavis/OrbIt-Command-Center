@@ -103,7 +103,9 @@ export const useClockFacesStore = create<ClockFacesState>((set, get) => {
       const face = id ? get().faces.find((f) => f.id === id) : undefined;
       set({
         editor: face
-          ? { id: face.id, name: face.name, recipe: face.recipe, choosingPreset: false, forScreen: null }
+          ? // Opened from a screen showing it, it stays that screen's: Back
+            // returns there, and saving puts the new file on it.
+            { id: face.id, name: face.name, recipe: face.recipe, choosingPreset: false, forScreen: forScreen ?? null }
           : { id: null, name: "", recipe: readRecipe({}), choosingPreset: true, forScreen: forScreen ?? null },
       });
     },

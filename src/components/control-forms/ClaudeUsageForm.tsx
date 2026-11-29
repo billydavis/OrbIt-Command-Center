@@ -12,6 +12,7 @@ import type { Feed } from "../../lib/types";
 import { useFeedsStore } from "../../stores/feedsStore";
 import { useEmitOnChange } from "./useEmitOnChange";
 import type { ControlFormProps } from "./types";
+import { untilLabel } from "../../lib/feedFormat";
 
 // See TimeForm.tsx for why this uses the schema's input type.
 type FormValues = z.input<typeof claudeUsageParamsSchema>;
@@ -28,15 +29,6 @@ const READINGS: { param: ClaudeUsageReading; label: string; time: boolean }[] = 
   { param: "sessionResetsAt", label: "Session resets", time: true },
   { param: "weekResetsAt", label: "Week resets", time: true },
 ];
-
-/** "in 2h 14m", "in 3d 6h", or "passed": how the board will count it. */
-function untilLabel(epochSeconds: number): string {
-  const minutes = Math.ceil((epochSeconds * 1000 - Date.now()) / 60000);
-  if (minutes <= 0) return "passed";
-  if (minutes >= 1440) return `in ${Math.floor(minutes / 1440)}d ${Math.floor((minutes % 1440) / 60)}h`;
-  if (minutes >= 60) return `in ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-  return `in ${minutes}m`;
-}
 
 function readingLabel(feed: Feed | undefined, time: boolean): string {
   if (!feed) return "—";
@@ -94,8 +86,8 @@ export function ClaudeUsageForm({ initialParams, onChange }: ControlFormProps) {
       {publishing ? (
         <p className="field-hint">
           From the claude.* feeds, which Claude Code's status line publishes after every reply.
-          Readings are never saved on the board: after it restarts, the app sends them again as soon
-          as it sees the board back.
+          Readings aren't saved on the orb: after it restarts, the app sends them again as soon as
+          the orb is back.
         </p>
       ) : (
         <p className="field-hint">

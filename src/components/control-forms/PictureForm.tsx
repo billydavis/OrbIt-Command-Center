@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { builtTransitions } from "../../lib/capabilities";
 import { TRANSITION_LABELS } from "../../lib/controlLabels";
 import { PICTURE_HASH, PICTURE_MAX_COUNT, type PictureOrder } from "../../lib/controlSchemas";
@@ -8,7 +8,7 @@ import type { OrbPictures } from "../../lib/types";
 import { useDeviceStore } from "../../stores/deviceStore";
 import { useLayoutDraftStore } from "../../stores/layoutDraftStore";
 import { usePictureLibrary, usePicturesStore } from "../../stores/picturesStore";
-import { PICTURE_ACCEPT, addPictureFiles, useFileDrop } from "../pictures/addPictureFiles";
+import { addPictureFiles, useFileDrop } from "../pictures/addPictureFiles";
 import { PictureThumb } from "../pictures/PictureThumb";
 import { useEmitOnChange } from "./useEmitOnChange";
 import type { ControlFormProps } from "./types";
@@ -52,7 +52,7 @@ function useOrbPictures(): OrbPictures | null {
  * Your own pictures on a screen: one, or a slideshow — Orbit Station's
  * addition to orbit-api, offered only on firmware with a picture store
  * (controlBuilt in capabilities.ts). The screen lists pictures by hash;
- * the files come from the app's library (rail: Pictures), and Apply sends
+ * the files come from the app's library (Library: Pictures), and Apply sends
  * the ones the orb doesn't have.
  */
 export function PictureForm({ screen, initialParams, onChange }: ControlFormProps) {
@@ -60,11 +60,9 @@ export function PictureForm({ screen, initialParams, onChange }: ControlFormProp
   const capabilities = useDeviceStore((s) => s.capabilities);
   const transitions = builtTransitions(capabilities);
   const library = usePicturesStore((s) => s.pictures);
-  const importing = usePicturesStore((s) => s.importing);
   // The same empty list each time: a new [] per call would read to zustand
   // as a change on every render, and re-render forever.
   const notOnOrb = useLayoutDraftStore((s) => s.live[screen]?.picturesMissing ?? NONE);
-  const fileInput = useRef<HTMLInputElement>(null);
   const orb = useOrbPictures();
   const draft = useLayoutDraftStore((s) => s.draft);
 
@@ -84,7 +82,6 @@ export function PictureForm({ screen, initialParams, onChange }: ControlFormProp
   useEmitOnChange(params, onChange);
 
   const set = (change: Partial<Params>) => setParams((p) => ({ ...p, ...change }));
-  const full = params.pictures.length >= PICTURE_MAX_COUNT;
 
   const add = (hashes: string[]) =>
     setParams((p) => {
@@ -129,8 +126,7 @@ export function PictureForm({ screen, initialParams, onChange }: ControlFormProp
         </span>
         {params.pictures.length === 0 ? (
           <p className="field-hint">
-            None yet: pick some below, or drop picture files here. With one, it just shows; with more, they take
-            turns.
+            None yet. With one, it just shows; with more, they take turns.
           </p>
         ) : (
           <ol className="picture-chosen" aria-labelledby={`picture-chosen-${screen}`}>
@@ -185,7 +181,7 @@ export function PictureForm({ screen, initialParams, onChange }: ControlFormProp
       {missingCount > 0 && (
         <p className="field-hint">
           {missingCount === 1 ? "One of these isn't" : `${missingCount} of these aren't`} on the orb yet, so it
-          skips {missingCount === 1 ? "it" : "them"}. Apply Layout sends {missingCount === 1 ? "it" : "them"}.
+          skips {missingCount === 1 ? "it" : "them"}. Apply layout sends {missingCount === 1 ? "it" : "them"}.
         </p>
       )}
       {room && !room.fits ? (
@@ -196,7 +192,7 @@ export function PictureForm({ screen, initialParams, onChange }: ControlFormProp
       ) : room ? (
         <p className="field-hint">
           {room.need > 0
-            ? `Apply Layout sends about ${formatBytes(room.need)}; the orb has room for ${formatBytes(room.room)}.`
+            ? `Apply layout sends about ${formatBytes(room.need)}; the orb has room for ${formatBytes(room.room)}.`
             : `Room on the orb for about ${formatBytes(room.room)} more.`}
         </p>
       ) : null}
@@ -208,56 +204,10 @@ export function PictureForm({ screen, initialParams, onChange }: ControlFormProp
         </p>
       )}
 
-      <div className="field">
-        <span id={`picture-library-${screen}`}>Your pictures</span>
-        <div className="picture-library" role="group" aria-labelledby={`picture-library-${screen}`}>
-          {library.map((picture) => {
-            const chosen = params.pictures.includes(picture.hash);
-            return (
-              <button
-                key={picture.hash}
-                type="button"
-                className="picture-library-item"
-                aria-pressed={chosen}
-                disabled={!chosen && full}
-                title={chosen ? `Take ${picture.name} off this screen` : `Show ${picture.name} on this screen`}
-                onClick={() => (chosen ? remove(picture.hash) : add([picture.hash]))}
-              >
-                <PictureThumb hash={picture.hash} />
-                <span>{picture.name}</span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            className="picture-library-item picture-library-add"
-            disabled={importing > 0}
-            onClick={() => fileInput.current?.click()}
-          >
-            <span className="picture-thumb picture-thumb-add" aria-hidden="true">
-              <svg viewBox="0 0 24 24">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </span>
-            <span>{importing > 0 ? "Adding…" : "Add files"}</span>
-          </button>
-        </div>
-        <input
-          ref={fileInput}
-          type="file"
-          accept={PICTURE_ACCEPT}
-          multiple
-          hidden
-          onChange={(e) => {
-            const files = Array.from(e.target.files ?? []);
-            e.target.value = "";
-            if (files.length) void addFiles(files);
-          }}
-        />
-        <p className="field-hint">
-          JPEG, PNG, GIF, WebP or BMP. The middle square is used; animated GIFs play.
-        </p>
-      </div>
+      <p className="field-hint">
+        Pick pictures from the shelf under the screens, or drop picture files here. JPEG, PNG, GIF, WebP or BMP;
+        the middle square is used, and animated GIFs play.
+      </p>
 
       {params.pictures.length > 1 && (
         <>

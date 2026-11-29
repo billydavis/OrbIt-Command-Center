@@ -1,6 +1,6 @@
 import { useLayoutEffect } from "react";
 import { useThemeStore } from "../stores/themeStore";
-import { accentActiveColor, accentColor, effectiveIsDark } from "../lib/theme";
+import { accentTones, effectiveIsDark } from "../lib/theme";
 
 // Bridges the persisted theme choice onto the document: an explicit
 // light/dark pins `data-theme` (App.css defines a dark block guarded by
@@ -21,9 +21,11 @@ export function useApplyTheme() {
       } else {
         root.dataset.theme = mode;
       }
-      const dark = effectiveIsDark(mode);
-      root.style.setProperty("--color-signal", accentColor(accent, dark));
-      root.style.setProperty("--color-signal-active", accentActiveColor(accent, dark));
+      const tones = accentTones(accent, effectiveIsDark(mode));
+      root.style.setProperty("--color-signal", tones.signal);
+      root.style.setProperty("--color-signal-active", tones.active);
+      root.style.setProperty("--color-trim", tones.trim);
+      root.style.setProperty("--color-trim-edge", tones.edge);
     }
 
     apply();

@@ -1,4 +1,6 @@
-import { boundFeed, withBoundFeed } from "../../lib/feedBindings";
+import { boundFeed } from "../../lib/feedBindings";
+import { gaugeFollowing } from "./gaugeFollowing";
+import { isTimeFeed } from "../../lib/feedFormat";
 import type { Feed } from "../../lib/types";
 import { controlBuilt } from "../../lib/capabilities";
 import { useDeviceStore } from "../../stores/deviceStore";
@@ -14,9 +16,9 @@ function formatValue(value: number): string {
   return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(1)));
 }
 
-// The rail's always-visible feed list: every feed with its live value, and
-// one click to put it on the selected screen. Ages, deleting and the push
-// address live in the Feeds drawer (FeedsDrawer.tsx).
+// The tray flyout's feed list: every feed with its live value, and one
+// click to put it on the selected screen. Ages, removing and the address
+// other apps post to live in the full window's Feeds space (FeedsSpace.tsx).
 export function FeedsPanel({ screen }: FeedsPanelProps) {
   const feeds = useFeedsStore((s) => s.feeds);
   const draft = useLayoutDraftStore((s) => (screen === null ? undefined : s.draft[screen]));
@@ -30,19 +32,7 @@ export function FeedsPanel({ screen }: FeedsPanelProps) {
   // changes what it follows.
   function showOnScreen(feed: Feed) {
     if (screen === null) return;
-    const base =
-      draft?.control === "gauge" ? draft.params : { value: feed.value, min: 0, max: 100, style: "ring" };
-    const params = withBoundFeed(
-      {
-        ...base,
-        label: feed.label ?? feed.id,
-        ...(feed.min !== undefined ? { min: feed.min } : {}),
-        ...(feed.max !== undefined ? { max: feed.max } : {}),
-      },
-      "value",
-      feed.id,
-    );
-    replaceDraftSlot(screen, { control: "gauge", params });
+    replaceDraftSlot(screen, gaugeFollowing(feed, draft));
   }
 
   if (feeds.length === 0) {
@@ -52,7 +42,7 @@ export function FeedsPanel({ screen }: FeedsPanelProps) {
   return (
     <>
       <ul className="feeds-panel">
-        {feeds.map((feed) => {
+        {feeds.filter((feed) => !isTimeFeed(feed)).map((feed) => {
           const min = feed.min ?? 0;
           const max = feed.max ?? 100;
           const fraction = Math.max(0, Math.min(1, (feed.value - min) / (max - min || 1)));

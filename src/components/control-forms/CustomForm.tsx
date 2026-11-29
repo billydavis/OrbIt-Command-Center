@@ -1,15 +1,15 @@
 import { useMemo, useState } from "react";
 import { customParamsSchema } from "../../lib/controlSchemas";
-import { drawingParams, hasUneditableParts, readDrawing, sameDrawing } from "../../lib/drawing";
+import { hasUneditableParts, readDrawing, sameDrawing } from "../../lib/drawing";
 import { useDrawingLibrary, useDrawingsStore, type LibraryDrawing } from "../../stores/drawingsStore";
 import { DrawingView } from "../drawings/DrawingView";
 import type { ControlFormProps } from "./types";
 
 // A Custom screen shows a drawing: text and shapes the orb draws itself.
-// Its settings show the screen's drawing, open the drawing editor on it (or
-// on a new one), and offer the drawings saved in the app. Picking a saved
-// one copies it onto the screen, so changing the saved one later doesn't
-// change the screen. The raw params stay reachable as JSON, under Advanced,
+// Its settings show the screen's drawing and open the drawing editor on it
+// (or on a new one). The drawings saved in the app are on the shelf under
+// the wall (screens/Shelf.tsx); hanging one copies it onto the screen, so
+// changing the saved one later doesn't change the screen. The raw params stay reachable as JSON, under Advanced,
 // for anything the editor doesn't draw (plain text, the label, images).
 export function CustomForm({ screen, initialParams, onChange }: ControlFormProps) {
   useDrawingLibrary();
@@ -25,12 +25,6 @@ export function CustomForm({ screen, initialParams, onChange }: ControlFormProps
   const match: LibraryDrawing | undefined = drawings.find((d) => sameDrawing(d.drawing, drawing));
   const uneditable = hasUneditableParts(params);
 
-  function use(next: Record<string, unknown>) {
-    setParams(next);
-    setText(JSON.stringify(next, null, 2));
-    setJsonError(null);
-    onChange(next);
-  }
 
   function handleJson(value: string) {
     setText(value);
@@ -78,30 +72,6 @@ export function CustomForm({ screen, initialParams, onChange }: ControlFormProps
           <p className="field-hint">
             Part of it is only in the JSON (plain text, a label or an image), which the editor doesn't show and won't keep.
           </p>
-        )}
-      </div>
-
-      <div className="field">
-        <span>Use a saved drawing</span>
-        {drawings.length === 0 ? (
-          <p className="field-hint">None saved yet. Make one with New drawing, or from Drawings in the rail.</p>
-        ) : (
-          <div className="clock-face-list" role="radiogroup" aria-label="Saved drawings">
-            {drawings.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                role="radio"
-                className="clock-face-list-item"
-                aria-checked={match?.id === d.id}
-                title={d.name}
-                onClick={() => use(drawingParams(d.drawing))}
-              >
-                <DrawingView className="drawing-thumb" drawing={d.drawing} />
-                <span>{d.name}</span>
-              </button>
-            ))}
-          </div>
         )}
       </div>
 

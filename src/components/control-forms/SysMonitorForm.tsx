@@ -88,25 +88,24 @@ export function SysMonitorForm({ screen, initialParams, onChange }: ControlFormP
         </select>
       </label>
       <p className="field-hint">
-        CPU/GPU/RAM/temp values push automatically every few seconds via this
-        app's background loop while this screen is assigned sysMonitor and
-        the app is running — apply the center choice above like any other
-        change (Apply Layout).
+        The app sends this PC's CPU, GPU, RAM and temperature to this screen every few
+        seconds while it's running, from the tray too. The choice above goes to the orb
+        with Apply layout, like any other change.
       </p>
       {gpuAvailable === false && (
         <p className="field-hint">
-          GPU metrics unavailable on this system (no NVIDIA driver / nvidia-smi found) — CPU and RAM
-          will still push normally.
+          GPU readings need an NVIDIA card and its driver, which this PC doesn't have. CPU and RAM
+          still go to the screen.
         </p>
       )}
       {lastTick ? (
         <p className="field-hint">
-          Last pushed {lastTick.at.toLocaleTimeString()}: CPU {String(lastTick.params.cpu ?? "—")}%,
+          Last sent at {lastTick.at.toLocaleTimeString()}: CPU {String(lastTick.params.cpu ?? "—")}%,
           RAM {String(lastTick.params.ram ?? "—")}%
           {"gpu" in lastTick.params ? `, GPU ${lastTick.params.gpu}%` : ""}
         </p>
       ) : (
-        <p className="field-hint">No values pushed yet — waiting for the next tick (~5s).</p>
+        <p className="field-hint">Waiting for the first reading, which comes every 5 seconds or so.</p>
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import { useLayoutDraftStore } from "../../stores/layoutDraftStore";
 import { isCurrentConnection, useDeviceStore } from "../../stores/deviceStore";
 import { useToastStore } from "../../stores/toastStore";
 import { ControlPicker } from "./ControlPicker";
+import { ScreenPreview } from "./ScreenPreview";
 import { CONTROL_FORMS } from "../control-forms";
 import { CountdownForm } from "../control-forms/CountdownForm";
 import { refreshTicker } from "../../lib/tauriCommands";
@@ -30,6 +31,9 @@ export function ScreenEditor({ screen }: ScreenEditorProps) {
   // change, and the form would keep showing the old device's values.
   const host = useDeviceStore((s) => s.host);
   const [refreshing, setRefreshing] = useState(false);
+  // The full list of controls only while choosing one: the rest of the
+  // time the panel's room goes to the chosen control's settings.
+  const [choosing, setChoosing] = useState(false);
   const showToast = useToastStore((s) => s.show);
   const dismissToast = useToastStore((s) => s.dismiss);
 
@@ -64,14 +68,40 @@ export function ScreenEditor({ screen }: ScreenEditorProps) {
 
   return (
     <div className="screen-editor">
-      <section className="screen-editor-column">
-        <h3>
-          Screen <span className="mono-num">{screen}</span> shows
-        </h3>
-        <ControlPicker
-          value={control}
-          onChange={(next) => setDraftSlot(screen, { control: next, params: {} })}
-        />
+      <section className="screen-editor-column screen-editor-picker" aria-label={`Screen ${screen} shows`}>
+        <div className="screen-editor-shows">
+          <h3>
+            Screen <span className="mono-num">{screen}</span> shows
+          </h3>
+          {!choosing && (
+            <span className="screen-editor-current">
+              <span className="screen-editor-current-preview">
+                <ScreenPreview control={control} params={draft.params} still />
+              </span>
+              {CONTROL_LABELS[control] ?? draft.control}
+            </span>
+          )}
+          <button
+            type="button"
+            className="screen-editor-change"
+            aria-expanded={choosing}
+            aria-controls={`control-picker-${screen}`}
+            onClick={() => setChoosing((c) => !c)}
+          >
+            {choosing ? "Keep it" : "Change"}
+          </button>
+        </div>
+        {choosing && (
+          <div id={`control-picker-${screen}`}>
+            <ControlPicker
+              value={control}
+              onChange={(next) => {
+                setDraftSlot(screen, { control: next, params: {} });
+                setChoosing(false);
+              }}
+            />
+          </div>
+        )}
         {live.savedControl && (
           <p className="field-hint">
             This screen was showing {CONTROL_LABELS[live.savedControl as ControlType] ?? live.savedControl},
@@ -82,12 +112,17 @@ export function ScreenEditor({ screen }: ScreenEditorProps) {
         )}
       </section>
 
-      <section className="screen-editor-column">
+      <section className="screen-editor-column screen-editor-settings">
         <div className="screen-editor-header">
           <h3>{CONTROL_LABELS[control] ?? draft.control} settings</h3>
           {isDirty && control !== "countdown" && (
-            <button type="button" className="screen-editor-discard" onClick={() => resetDraftSlot(screen)}>
-              Discard changes
+            <button
+              type="button"
+              className="screen-editor-discard"
+              title={`Put screen ${screen} back the way the orb has it`}
+              onClick={() => resetDraftSlot(screen)}
+            >
+              Undo this screen
             </button>
           )}
         </div>
@@ -117,7 +152,7 @@ export function ScreenEditor({ screen }: ScreenEditorProps) {
             // (a clamped ticker poll interval or screensaver cycleSeconds)
             // shows as the device has it rather than as it was typed. And
             // the draft revision remounts it when the draft was replaced
-            // from outside the form (a feed picked in the rail, a discard).
+            // from outside the form (a work hung from the shelf or the Library, a discard).
             // host is in here too, so switching devices always remounts it
             // even when the new screen's control/updatedAt coincide with
             // the old one's (see the comment on `host` above).
