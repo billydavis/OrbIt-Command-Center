@@ -29,9 +29,9 @@ function formatValue(value: number): string {
   return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(3)));
 }
 
-// Same drawer treatment as Profiles: a quick dip with the screen grid still
-// visible behind it. Lists every feed the app holds, where each is shown,
-// and how another app pushes one.
+// The connect screen's look at the feeds (they exist with no orb connected):
+// a drawer listing every feed the app holds and how another app pushes one.
+// Connected, the Feeds space (FeedsSpace.tsx) is where they live.
 export function FeedsDrawer({ open, onClose }: FeedsDrawerProps) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const feeds = useFeedsStore((s) => s.feeds);

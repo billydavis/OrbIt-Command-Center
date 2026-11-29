@@ -1,6 +1,6 @@
 import { useThemeStore } from "../../stores/themeStore";
 import { useWindowStore } from "../../stores/windowStore";
-import { ACCENT_SWATCHES, type AccentKey, type ThemeMode } from "../../lib/theme";
+import { ACCENT_ORDER, ACCENTS, accentSwatch, type ThemeMode } from "../../lib/theme";
 import { ControlIcon } from "../../lib/controlIcons";
 import { IS_WINDOWS } from "../../lib/platform";
 
@@ -10,13 +10,13 @@ const MODES: { key: ThemeMode; label: string }[] = [
   { key: "system", label: "System" },
 ];
 
-const ACCENTS: AccentKey[] = ["cyan", "teal", "violet", "amber"];
 
 // The appearance settings themselves, shown inside the settings menu
 // (SettingsMenu.tsx), which is there whether or not a device is connected.
-// Explicit mode overrides the OS preference; accent only changes the
-// selection color (border, focus ring), never the fixed connected/dirty/
-// error signal colors.
+// Explicit mode overrides the OS preference. The accent is the room's trim
+// (the strip under the screens, the selected screen's ring, the active
+// tab); it never touches the status colours, and orange stays the one
+// meaning "not applied yet".
 export function AppearanceSettings() {
   const mode = useThemeStore((s) => s.mode);
   const accent = useThemeStore((s) => s.accent);
@@ -29,10 +29,7 @@ export function AppearanceSettings() {
     <>
       <div className="theme-control-heading">
         <h2>Appearance</h2>
-        <p className="field-hint">
-          Applies instantly. Status colors (connected, unapplied, error) never change — only the
-          accent does.
-        </p>
+        <p className="field-hint">Changes show straight away.</p>
       </div>
       <div className="theme-control-section">
         <span className="theme-control-section-label">Mode</span>
@@ -52,17 +49,20 @@ export function AppearanceSettings() {
         </div>
       </div>
       <div className="theme-control-section">
-        <span className="theme-control-section-label">Accent</span>
+        <span className="theme-control-section-label">
+          Accent <span className="theme-accent-name">{ACCENTS[accent]?.label}</span>
+        </span>
         <div className="theme-accent-group" role="radiogroup" aria-label="Accent color">
-          {ACCENTS.map((key) => (
+          {ACCENT_ORDER.map((key) => (
             <button
               key={key}
               type="button"
               role="radio"
               aria-checked={accent === key}
-              aria-label={`${key} accent`}
+              aria-label={ACCENTS[key].label}
+              title={ACCENTS[key].label}
               className={`theme-accent-swatch${accent === key ? " theme-accent-swatch-active" : ""}`}
-              style={{ backgroundColor: ACCENT_SWATCHES[key] }}
+              style={{ backgroundColor: accentSwatch(key) }}
               onClick={() => setAccent(key)}
             />
           ))}
@@ -88,19 +88,18 @@ export function AppearanceSettings() {
           </p>
         </div>
       )}
-      <div className="theme-preview">
-        <div className="theme-preview-tile">
-          <ControlIcon control="weather" />
-        </div>
-        <div className="theme-preview-actions">
-          <span className="theme-preview-status">
-            <span className="connected-status-dot" aria-hidden="true" />
-            Status colors unchanged
+      {/* The accent at work: three screens on a strip of it, the middle one
+          picked. */}
+      <div className="theme-preview" aria-hidden="true">
+        <div className="theme-preview-wall">
+          <span className="theme-preview-disc" />
+          <span className="theme-preview-disc theme-preview-disc-picked">
+            <ControlIcon control="weather" />
           </span>
-          <button type="button" className="theme-preview-button">
-            Apply Layout
-          </button>
+          <span className="theme-preview-disc" />
         </div>
+        <span className="theme-preview-strip" />
+        <p className="field-hint">Colours the strip under the screens, the selected screen's ring and the active tab.</p>
       </div>
     </>
   );

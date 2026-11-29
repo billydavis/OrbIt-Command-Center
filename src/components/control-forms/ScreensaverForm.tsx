@@ -95,7 +95,7 @@ export function ScreensaverForm({ initialParams, onChange }: ControlFormProps) {
             Seconds per effect
             <input type="number" {...register("cycleSeconds", { valueAsNumber: true })} />
           </label>
-          <p className="field-hint">Device clamps this to between 30 seconds and 24 hours.</p>
+          <p className="field-hint">The orb keeps this between 30 seconds and 24 hours.</p>
         </>
       )}
       <label className="field-checkbox">

@@ -6,5 +6,5 @@ export function BlankForm({ onChange }: ControlFormProps) {
     onChange({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return <p className="field-hint">Clears the screen to black. No params.</p>;
+  return <p className="field-hint">Turns the screen black.</p>;
 }

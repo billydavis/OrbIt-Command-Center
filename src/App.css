@@ -113,8 +113,7 @@ body {
 .app-shell textarea,
 .field-error,
 .connection-settings-error,
-.status-bar,
-.connection-status {
+.status-bar {
   user-select: text;
 }
 
@@ -152,17 +151,6 @@ body {
   font-size: var(--text-base);
   line-height: 1;
   letter-spacing: 0;
-}
-
-.connection-status {
-  line-height: 1;
-}
-
-.connection-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: var(--text-sm);
 }
 
 .app-header-actions {
@@ -687,14 +675,6 @@ button.destructive:focus-visible {
   height: 0.9rem;
 }
 
-.connected-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: var(--color-live);
-  flex-shrink: 0;
-}
-
 .button-row {
   display: flex;
   gap: 0.5rem;
@@ -741,118 +721,6 @@ button.destructive:focus-visible {
   padding: 0;
   overflow: hidden;
   display: block;
-}
-
-.workbench {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
-}
-
-/* On a very wide window the side padding grows to keep the content within
-   1150px, the same cap the whole body used to have less the rail. */
-.workbench-main {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  box-sizing: border-box;
-  padding: 1.5rem max(2rem, calc((100% - 1150px) / 2)) 2rem;
-}
-
-/* Both columns are flex columns that scroll. Their children must keep
-   their own height: left to shrink, the screen row (which has a scrolling
-   axis of its own, so no minimum height) gets crushed to a sliver as soon
-   as the editor under it is taller than the window. */
-.workbench-main > *,
-.rail > * {
-  flex-shrink: 0;
-}
-
-.rail {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  min-height: 0;
-  overflow-y: auto;
-  box-sizing: border-box;
-  padding: 1.25rem 0.75rem 1.5rem 1rem;
-  background-color: var(--color-rail);
-  border-right: 1px solid var(--color-divider);
-}
-
-.rail-section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.rail-heading {
-  margin: 0;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  opacity: 0.7;
-}
-
-.rail-heading-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.rail-heading-action {
-  font-size: var(--text-xs);
-  padding: 0.2em 0.7em;
-}
-
-.rail button {
-  font-size: var(--text-sm);
-}
-
-/* A section's heading is the button that folds it away. Flat, so it still
-   reads as a heading; the chevron ahead of the title points right while
-   the section is folded and down while it's open. */
-.rail-heading .rail-heading-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin-left: -0.3rem;
-  padding: 0.2rem 0.5rem 0.2rem 0.2rem;
-  background: none;
-  box-shadow: none;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  color: inherit;
-}
-
-.rail-heading-toggle svg {
-  width: 0.8rem;
-  height: 0.8rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.rail-heading-toggle[aria-expanded="true"] svg {
-  transform: rotate(90deg);
-}
-
-.rail-section-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.rail-section-body[hidden] {
-  display: none;
 }
 
 /* The Orb section: the device's three buttons in the order they sit on it,
@@ -938,28 +806,6 @@ button.destructive:focus-visible {
    the screen row (rail + gap + row + body padding + a scrollbar), so the
    row never has to scroll sideways. The window's own minimum width
    (tauri.conf.json) covers the stacked layout the same way. */
-@media (max-width: 940px) {
-  /* One column that scrolls as a whole: screens and editor, then the rail
-     as a darker band across the bottom. */
-  .workbench {
-    grid-template-columns: minmax(0, 1fr);
-    height: 100%;
-    overflow-y: auto;
-    align-content: start;
-  }
-
-  .workbench-main,
-  .rail {
-    overflow-y: visible;
-  }
-
-  .rail {
-    order: 2;
-    padding: 1.5rem 2rem;
-    border-right: none;
-    border-top: 1px solid var(--color-divider);
-  }
-}
 
 .feeds-panel {
   list-style: none;
@@ -1196,15 +1042,12 @@ button.destructive:focus-visible {
    picture and nameplate dim, not the circle as a whole, so each tile's
    amber dirty dot stays at full strength. Hover and keyboard focus bring
    a tile back, which also shows it's still clickable. */
-.screen-grid-has-selection .screen-tile:not(.screen-tile-selected) .screen-preview,
-.screen-grid-has-selection .screen-tile:not(.screen-tile-selected) .screen-tile-nameplate {
+.screen-grid-has-selection .screen-tile:not(.screen-tile-selected) .screen-preview {
   opacity: 0.55;
 }
 
 .screen-grid-has-selection .screen-tile:not(.screen-tile-selected):hover .screen-preview,
-.screen-grid-has-selection .screen-tile:not(.screen-tile-selected):focus-visible .screen-preview,
-.screen-grid-has-selection .screen-tile:not(.screen-tile-selected):hover .screen-tile-nameplate,
-.screen-grid-has-selection .screen-tile:not(.screen-tile-selected):focus-visible .screen-tile-nameplate {
+.screen-grid-has-selection .screen-tile:not(.screen-tile-selected):focus-visible .screen-preview {
   opacity: 1;
 }
 
@@ -1230,50 +1073,6 @@ button.destructive:focus-visible {
   .screen-preview {
     transition: none;
   }
-}
-
-.screen-tile-nameplate {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.1rem;
-  max-width: 100%;
-  transition: opacity 0.15s ease-out;
-}
-
-.screen-tile-index {
-  font-size: var(--text-xs);
-  opacity: 0.7;
-}
-
-.screen-tile-control {
-  max-width: 100%;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* A screen following a feed is named by the feed, in the mono face every
-   feed id uses. */
-.screen-tile-feed {
-  font-family: var(--font-mono);
-  font-weight: var(--weight-medium);
-}
-
-/* Ringed in the page color so it stays visible against the black glass. */
-.screen-tile-dirty-dot {
-  position: absolute;
-  top: 3px;
-  right: 6px;
-  width: 12px;
-  height: 12px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  border: 2px solid var(--color-bg);
-  background-color: var(--color-pending);
 }
 
 /* Under the screen row: what the selected screen shows, and that
@@ -1483,15 +1282,13 @@ button.destructive:focus-visible {
   font-size: var(--text-md);
 }
 
-.clock-face-picker,
-.clock-face-list {
+.clock-face-picker {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 0.4rem;
 }
 
-.clock-face-option,
-.clock-face-list-item {
+.clock-face-option {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1503,29 +1300,16 @@ button.destructive:focus-visible {
   box-shadow: none;
 }
 
-.clock-face-option > span:last-child,
-.clock-face-list-item > span:last-child {
+.clock-face-option > span:last-child {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.clock-face-option[aria-checked="true"],
-.clock-face-list-item[aria-pressed="true"] {
+.clock-face-option[aria-checked="true"] {
   border-color: var(--color-signal);
   background-color: var(--color-surface-tint);
-}
-
-.clock-face-list .clock-face-thumb {
-  width: 48px;
-  height: 48px;
-}
-
-.drawing-thumb {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
 }
 
 /* The drawing editor's screen: the round screen in the same dark bezel as
@@ -2236,64 +2020,6 @@ button.destructive:focus-visible {
   border-top: 1px solid var(--color-divider);
 }
 
-.theme-preview-tile {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background-color: var(--color-tile-bg);
-  color: var(--color-tile-text);
-  border: 2px solid var(--color-signal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.theme-preview-tile svg {
-  width: 20px;
-  height: 20px;
-}
-
-.theme-preview-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.theme-preview-status {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: var(--text-xs);
-  opacity: 0.8;
-}
-
-.theme-preview-button {
-  align-self: flex-start;
-  font-size: var(--text-sm);
-  padding: 0.4em 0.9em;
-  border: none;
-  background-color: var(--color-signal);
-  color: var(--color-bg);
-}
-
-.theme-preview-button:hover,
-.theme-preview-button:focus-visible {
-  border-color: transparent;
-  opacity: 0.9;
-}
-
-/* The save-profile form in the rail: name on its own line, buttons under it. */
-.rail .connection-settings-row {
-  flex-wrap: wrap;
-}
-
-.rail .connection-settings-row input {
-  flex: 1 0 100%;
-  box-sizing: border-box;
-  font-size: var(--text-sm);
-}
-
 /* The tray flyout (components/flyout/Flyout.tsx): a 400px window of its own
    that opens beside the tray icon. Top to bottom: the orb's name and
    signal, profiles, the five screens on a rail-colored band, the selected
@@ -2468,17 +2194,6 @@ button.destructive:focus-visible {
     0 2px 6px var(--color-shadow);
 }
 
-.flyout .screen-tile-dirty-dot {
-  top: 0;
-  right: 1px;
-  width: 11px;
-  height: 11px;
-}
-
-.flyout .screen-tile-control {
-  font-size: var(--text-xs);
-}
-
 .flyout-sheet {
   flex: 1;
   min-height: 0;
@@ -2638,63 +2353,11 @@ button.destructive:focus-visible {
   font-size: var(--text-md);
 }
 
-.picture-thumb-add {
-  display: grid;
-  place-items: center;
-  background-color: transparent;
-  border: 1.5px dashed var(--color-divider);
-  color: var(--color-signal);
-}
-
-.picture-thumb-add svg {
-  width: 1.25rem;
-  height: 1.25rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
 .field-hint-inline {
   font-size: var(--text-xs);
   font-weight: var(--weight-regular);
   opacity: 0.75;
   margin-left: 0.35rem;
-}
-
-.picture-library {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  gap: 0.4rem;
-}
-
-.picture-library-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  min-width: 0;
-  padding: 0.5rem 0.35rem 0.4rem;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  box-shadow: none;
-}
-
-.picture-library-item > span:last-child {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.picture-library-item[aria-pressed="true"] {
-  border-color: var(--color-signal);
-  background-color: var(--color-surface-tint);
-}
-
-.picture-library-rail .picture-thumb {
-  width: 48px;
-  height: 48px;
 }
 
 /* The screen's own pictures, in the order the orb shows them. */
@@ -2748,32 +2411,11 @@ button.destructive:focus-visible {
   color: #000;
 }
 
-.picture-rail {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  border-radius: 0.5rem;
-  outline: 2px dashed transparent;
-  outline-offset: 2px;
-}
-
 /* Files held over a place that takes them. */
 .picture-drop-active {
   outline: 2px dashed var(--color-signal);
   outline-offset: 4px;
   border-radius: 0.5rem;
-}
-
-.picture-details {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--color-divider);
-}
-
-.picture-details > button {
-  align-self: flex-start;
 }
 
 /* A dialog over the app (the picture cropper, About), for something done or
@@ -2992,3 +2634,4 @@ button.destructive:focus-visible {
   white-space: pre;
   overflow-x: auto;
 }
+

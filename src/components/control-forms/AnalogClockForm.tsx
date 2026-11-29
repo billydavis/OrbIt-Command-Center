@@ -94,7 +94,6 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
  */
 function ClockFaceForm({ screen, initialParams, onChange, builtIn }: ControlFormProps & { builtIn: string[] }) {
   const faces = useClockFacesStore((s) => s.faces);
-  const hashes = useClockFacesStore((s) => s.hashes);
   const openEditor = useClockFacesStore((s) => s.openEditor);
   const missing = useLayoutDraftStore((s) => clockFaceMissing(s.live[screen], s.draft[screen]));
 
@@ -141,19 +140,12 @@ function ClockFaceForm({ screen, initialParams, onChange, builtIn }: ControlForm
               <span>{LABELS[name] ?? name}</span>
             </button>
           ))}
-          {faces.map((face) => (
-            <button
-              key={face.id}
-              type="button"
-              role="radio"
-              aria-checked={savedId === face.id}
-              className="clock-face-option"
-              onClick={() => set({ clockFaceId: face.id, clockFaceHash: hashes[face.id] ?? "" })}
-            >
-              <ClockFaceView className="clock-face-thumb" drawing={drawingFor(face.recipe)} now={thumbTime} />
-              <span>{face.name}</span>
+          {saved && (
+            <button type="button" role="radio" aria-checked className="clock-face-option">
+              <ClockFaceView className="clock-face-thumb" drawing={drawingFor(saved.recipe)} now={thumbTime} />
+              <span>{saved.name}</span>
             </button>
-          ))}
+          )}
           {savedId && !saved && (
             <button type="button" role="radio" aria-checked className="clock-face-option" disabled>
               <span className="clock-face-thumb clock-face-thumb-unknown" aria-hidden="true">?</span>
@@ -163,9 +155,11 @@ function ClockFaceForm({ screen, initialParams, onChange, builtIn }: ControlForm
         </div>
       </div>
 
+      <p className="field-hint">Your own clock faces are on the shelf under the screens.</p>
+
       <div className="button-row">
         {saved && (
-          <button type="button" onClick={() => openEditor(saved.id)}>
+          <button type="button" onClick={() => openEditor(saved.id, screen)}>
             Edit clock face
           </button>
         )}
@@ -176,7 +170,7 @@ function ClockFaceForm({ screen, initialParams, onChange, builtIn }: ControlForm
 
       {missing && (
         <p className="field-hint">
-          The orb doesn't have this clock face yet, so it's showing its built-in one. Apply Layout sends it.
+          The orb doesn't have this clock face yet, so it's showing its built-in one. Apply layout sends it.
         </p>
       )}
       {savedId && !saved && (

@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ScreenEditor } from "../designer/ScreenEditor";
 import { ScreenGrid } from "../designer/ScreenGrid";
+import { Shelf } from "../screens/Shelf";
 import { FeedsPanel } from "../feeds/FeedsPanel";
 import { FlyoutProfiles } from "./FlyoutProfiles";
 import { ToastStack } from "../status/ToastStack";
@@ -14,6 +15,7 @@ import { isCurrentConnection, useDeviceStore } from "../../stores/deviceStore";
 import { useFeedsStore } from "../../stores/feedsStore";
 import { useLayoutDraftStore } from "../../stores/layoutDraftStore";
 import "../../App.css";
+import "../../styles/gallery.css";
 
 // The tray flyout: the app at the size of a quick visit. Profiles in one
 // click, the five screens in a row as they sit on the orb, the selected
@@ -76,8 +78,7 @@ export function Flyout() {
       <header className="flyout-header">
         {connected ? (
           <>
-            <span className="connected-status-dot" aria-hidden="true" />
-            <strong className="flyout-host">{system?.hostname ?? host}</strong>
+            <strong className="flyout-host">{(system?.hostname ?? host ?? "").replace(/\.local$/, "")}</strong>
           </>
         ) : (
           <strong className="flyout-host">OrbIt Command Center</strong>
@@ -130,9 +131,10 @@ export function Flyout() {
           </div>
 
           <div className="flyout-sheet">
-            <ScreenEditor screen={selected} />
+            <Shelf screen={selected} compact />
+            <ScreenEditor key={selected} screen={selected} />
             <section className="flyout-feeds">
-              <h2 className="rail-heading">Feeds</h2>
+              <h2 className="flyout-feeds-heading">Feeds</h2>
               <FeedsPanel screen={selected} />
             </section>
           </div>
@@ -156,8 +158,13 @@ export function Flyout() {
             <div className="flyout-bar-actions">
               {layout.dirtyCount > 0 ? (
                 <>
-                  <button type="button" disabled={layout.applying} onClick={layout.discard}>
-                    Discard
+                  <button
+                    type="button"
+                    className="apply-controls-discard"
+                    disabled={layout.applying}
+                    onClick={layout.discard}
+                  >
+                    Discard all
                   </button>
                   <button
                     type="button"
@@ -165,12 +172,22 @@ export function Flyout() {
                     disabled={layout.applying}
                     onClick={() => void layout.apply()}
                   >
-                    {layout.applying ? "Applying…" : `Apply Layout (${layout.dirtyCount})`}
+                    {layout.applying ? (
+                      "Applying…"
+                    ) : (
+                      <>
+                        Apply layout
+                        <span className="apply-count mono-num" aria-label={`, ${layout.dirtyCount} changed`}>
+                          {layout.dirtyCount}
+                        </span>
+                      </>
+                    )}
                   </button>
                 </>
               ) : (
                 <span className="apply-controls-idle" role="status">
-                  {layout.successMessage ? `✓ ${layout.successMessage}` : "Orb matches what you see"}
+                  <span className="state-mark" aria-hidden="true" />
+                  {layout.successMessage ?? "Orb matches what you see"}
                 </span>
               )}
             </div>

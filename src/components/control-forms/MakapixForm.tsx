@@ -23,7 +23,7 @@ const CHANNEL_LABELS: Record<MakapixChannel, string> = {
   // Not art stored on the board — posts from the makapix.club account this
   // board is paired with (see the pairing-code hint at the bottom of this
   // form, and "channel" in MakapixControl.h).
-  user: "This board's paired account",
+  user: "The orb's paired account",
   by_user: "A user's posts",
   hashtag: "A hashtag",
   reactions: "A user's reactions",
@@ -131,7 +131,7 @@ export function MakapixForm({ initialParams, onChange }: ControlFormProps) {
         <input type="number" {...register("changeSeconds", { valueAsNumber: true })} />
       </label>
       {errors.changeSeconds && <p className="field-error">{errors.changeSeconds.message}</p>}
-      <p className="field-hint">Device clamps this to between 10 seconds and 24 hours.</p>
+      <p className="field-hint">The orb keeps this between 10 seconds and 24 hours.</p>
       <label className="field">
         Fit
         <select {...register("fit")}>
@@ -153,8 +153,8 @@ export function MakapixForm({ initialParams, onChange }: ControlFormProps) {
         </select>
       </label>
       <p className="field-hint">
-        The first screen set to Makapix shows a code to pair the board at makapix.club. No login is
-        needed here — the board keeps its own credentials from then on.
+        The first screen set to Makapix shows a code to pair the orb at makapix.club. No sign-in is
+        needed here: the orb keeps its own from then on.
       </p>
     </div>
   );

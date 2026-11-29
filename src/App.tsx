@@ -5,24 +5,23 @@ import { SettingsMenu } from "./components/settings/SettingsMenu";
 import { WindowControls } from "./components/settings/WindowControls";
 import { ScreenGrid } from "./components/designer/ScreenGrid";
 import { ScreenEditor } from "./components/designer/ScreenEditor";
-import { ProfileList } from "./components/profiles/ProfileList";
 import { FeedsDrawer } from "./components/feeds/FeedsDrawer";
 import { PictureCropper } from "./components/pictures/PictureCropper";
-import { FeedsPanel } from "./components/feeds/FeedsPanel";
-import { OrbButtons } from "./components/device/OrbButtons";
 import { ClockFaceBuilder } from "./components/clockfaces/ClockFaceBuilder";
-import { PictureList } from "./components/pictures/PictureList";
-import { ClockFaceList } from "./components/clockfaces/ClockFaceList";
 import { DrawingEditor } from "./components/drawings/DrawingEditor";
-import { DrawingList } from "./components/drawings/DrawingList";
-import { RailSection } from "./components/rail/RailSection";
+import { ProfileMenu } from "./components/shell/ProfileMenu";
+import { SpaceTabs, type Space } from "./components/shell/SpaceTabs";
+import { LibrarySpace } from "./components/library/LibrarySpace";
+import { FeedsSpace } from "./components/feeds/FeedsSpace";
+import { Shelf } from "./components/screens/Shelf";
+import { OrbSpace } from "./components/spaces/OrbSpace";
 import { StatusBar } from "./components/status/StatusBar";
 import { Toast } from "./components/status/Toast";
 import { ToastStack } from "./components/status/ToastStack";
 import { useApplyLayout } from "./hooks/useApplyLayout";
 import { useApplyTheme } from "./hooks/useApplyTheme";
 import { useClockFaceDrafts } from "./hooks/useClockFaceDrafts";
-import { controlBuilt, hasButtons } from "./lib/capabilities";
+import { controlBuilt } from "./lib/capabilities";
 import { getScreens, setShowInTaskbar } from "./lib/tauriCommands";
 import { IS_WINDOWS } from "./lib/platform";
 import {
@@ -37,10 +36,11 @@ import { isCurrentConnection, useDeviceStore } from "./stores/deviceStore";
 import { useFeedsStore } from "./stores/feedsStore";
 import { useProfilesStore } from "./stores/profilesStore";
 import { useClockFacesStore } from "./stores/clockFacesStore";
-import { useDrawingsStore } from "./stores/drawingsStore";
+import { useDrawingLibrary, useDrawingsStore } from "./stores/drawingsStore";
 import { useToastStore } from "./stores/toastStore";
 import { useWindowStore } from "./stores/windowStore";
 import "./App.css";
+import "./styles/gallery.css";
 
 const BACKGROUND_ERROR_AUTO_DISMISS_MS = 10_000;
 const REBOOT_NOTICE_AUTO_DISMISS_MS = 10_000;
@@ -49,11 +49,11 @@ function App() {
   useApplyTheme();
   useClockFaceDrafts();
 
-  const host = useDeviceStore((s) => s.host);
   const connectionStatus = useDeviceStore((s) => s.status);
+  const host = useDeviceStore((s) => s.host);
+  const deviceName = useDeviceStore((s) => s.system?.hostname ?? s.hostname);
   const disconnect = useDeviceStore((s) => s.disconnect);
   const markLost = useDeviceStore((s) => s.markLost);
-  const system = useDeviceStore((s) => s.system);
   const setSystem = useDeviceStore((s) => s.setSystem);
   const setSystemUnsupported = useDeviceStore((s) => s.setSystemUnsupported);
   const setWidget = useDeviceStore((s) => s.setWidget);
@@ -66,6 +66,9 @@ function App() {
 
   const [selected, setSelected] = useState<number | null>(null);
   const [feedsOpen, setFeedsOpen] = useState(false);
+  const [space, setSpace] = useState<Space>("screens");
+  // The wall labels name the drawing a Custom screen shows.
+  useDrawingLibrary();
   const setActiveProfile = useProfilesStore((s) => s.setActive);
   const refreshFeeds = useFeedsStore((s) => s.refresh);
   const setFeeds = useFeedsStore((s) => s.setFeeds);
@@ -177,6 +180,7 @@ function App() {
   async function handleDisconnect() {
     await disconnect();
     setSelected(null);
+    setSpace("screens");
   }
 
   // Profiles can omit screens (countdown is never saved into one, see
@@ -189,15 +193,33 @@ function App() {
   }
 
   const connected = connectionStatus === "connected";
-  // The clock face builder, and its rail section, only for firmware that
+  // The clock face builder, and its Library collection, only for firmware that
   // takes clock face files.
   const clockFacesSupported = useDeviceStore((s) => !!s.capabilities?.clockFaces);
   const clockFaceEditing = useClockFacesStore((s) => s.editor !== null);
-  // The picture library, only for firmware with the picture control.
-  const picturesSupported = useDeviceStore((s) => controlBuilt(s.capabilities, "picture"));
   // Saved drawings, for firmware with the custom control.
   const drawingsSupported = useDeviceStore((s) => controlBuilt(s.capabilities, "custom"));
   const drawingEditing = useDrawingsStore((s) => s.editor !== null);
+  const editing = (clockFacesSupported && clockFaceEditing) || (drawingsSupported && drawingEditing);
+  // An editor opened for a screen (here, or handed over from the tray
+  // flyout) puts that screen on the wall, so Back returns to it.
+  const drawingScreen = useDrawingsStore((s) => s.editor?.forScreen ?? null);
+  const clockFaceScreen = useClockFacesStore((s) => s.editor?.forScreen ?? null);
+  const editorScreen = drawingScreen ?? clockFaceScreen;
+  useEffect(() => {
+    if (editorScreen === null) return;
+    setSelected(editorScreen);
+    setSpace("screens");
+  }, [editorScreen]);
+
+  // Coming back from an editor, the space settles back into place: the
+  // editor's rise, played in reverse on what it covered.
+  const [returning, setReturning] = useState(false);
+  const wasEditing = useRef(editing);
+  useEffect(() => {
+    if (wasEditing.current && !editing) setReturning(true);
+    wasEditing.current = editing;
+  }, [editing]);
 
   // A profile stays highlighted until the layout is changed away from it,
   // or the orb is gone. Keyed on the draft itself, not just on being
@@ -281,14 +303,20 @@ function App() {
             onDisconnect={handleDisconnect}
           />
           <h1 data-tauri-drag-region>OrbIt Command Center</h1>
-          {connected && host && (
-            <span className="connection-status" data-tauri-drag-region>
-              <span className="connected-status-dot" aria-hidden="true" />
-              Connected to <strong className="mono-num">{host}</strong>
-            </span>
+          {connected && (
+            <div className="app-header-spaces" inert={editing || undefined}>
+              <SpaceTabs value={space} onChange={setSpace} />
+            </div>
           )}
         </div>
         <div className="app-header-actions">
+          {connected && (
+            <span className="topbar-device" title={host ?? undefined} data-tauri-drag-region>
+              <span className="visually-hidden">Connected to </span>
+              {(deviceName ?? host ?? "").replace(/\.local$/, "")}
+            </span>
+          )}
+          {connected && <ProfileMenu onApplied={handleProfileApplied} />}
           {/* Up here rather than in a bar of its own: the one action that
               sends anything to the orb stays in the same place whether or
               not there's something to send, and says which it is. */}
@@ -297,16 +325,12 @@ function App() {
               <div className="apply-controls">
                 <button
                   type="button"
-                  className="icon-button"
-                  aria-label="Discard changes"
-                  title="Discard changes"
+                  className="apply-controls-discard"
+                  title="Discard every change not applied yet"
                   disabled={layout.applying}
                   onClick={layout.discard}
                 >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <polyline points="1 4 1 10 7 10" />
-                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
-                  </svg>
+                  Discard<span className="apply-word"> all</span>
                 </button>
                 <button
                   type="button"
@@ -314,17 +338,29 @@ function App() {
                   disabled={layout.applying}
                   onClick={layout.apply}
                 >
-                  {layout.applying ? "Applying…" : `Apply Layout (${layout.dirtyCount})`}
+                  {layout.applying ? (
+                    "Applying…"
+                  ) : (
+                    <>
+                      Apply<span className="apply-word"> layout</span>
+                      <span className="apply-count mono-num" aria-label={`, ${layout.dirtyCount} changed`}>
+                        {layout.dirtyCount}
+                      </span>
+                    </>
+                  )}
                 </button>
               </div>
             ) : (
-              <span className="apply-controls-idle">Orb matches what you see</span>
+              <span className="apply-controls-idle" title="Orb matches what you see">
+                <span className="state-mark" aria-hidden="true" />
+                Orb matches what you see
+              </span>
             ))}
           {IS_WINDOWS && <WindowControls />}
         </div>
       </header>
 
-      <div className={`app-body ${connected ? "app-body-workbench" : "app-body-centered"}`}>
+      <div className={`app-body ${connected ? "app-body-connected" : "app-body-centered"}`}>
         {!connected ? (
           <>
             <ConnectionSettings onConnected={handleConnected} />
@@ -333,48 +369,54 @@ function App() {
             </button>
           </>
         ) : (
-          // The workbench: profiles and feeds stay in view in a full-height
-          // rail beside the screens, rather than behind drawers. The rail
-          // and the main column scroll separately.
-          <div className="workbench">
-            <aside className="rail">
-              {hasButtons(system) && (
-                <RailSection id="orb" title="Orb">
-                  <OrbButtons />
-                </RailSection>
+          // A full-window editor (a drawing, a clock face) takes the whole
+          // body while it's open, opened from a screen's settings or from
+          // the Library; its Back is the way out, so the space tabs wait.
+          // Otherwise the body is the space the tabs have picked.
+          editing ? (
+            <div className="editor-page">
+              {clockFacesSupported && clockFaceEditing ? <ClockFaceBuilder /> : <DrawingEditor />}
+            </div>
+          ) : (
+            <div
+              className={`space${returning ? " space-returning" : ""}`}
+              role="tabpanel"
+              id={`space-${space}`}
+              aria-labelledby={`space-tab-${space}`}
+              onAnimationEnd={(e) => {
+                if (e.target === e.currentTarget) setReturning(false);
+              }}
+            >
+              {space === "screens" && (
+                <div className="screens-space">
+                  <div className="wall">
+                    <ScreenGrid selected={selected} onSelect={setSelected} />
+                  </div>
+                  {selected !== null && <Shelf screen={selected} />}
+                  {selected !== null && <ScreenEditor key={selected} screen={selected} />}
+                </div>
               )}
-              <ProfileList onApplied={handleProfileApplied} />
-              {clockFacesSupported && <ClockFaceList />}
-              {picturesSupported && <PictureList />}
-              {drawingsSupported && <DrawingList />}
-              <RailSection
-                id="feeds"
-                title="Feeds"
-                actions={
-                  <button type="button" className="rail-heading-action" onClick={() => setFeedsOpen(true)}>
-                    Details
-                  </button>
-                }
-              >
-                <FeedsPanel screen={selected} />
-              </RailSection>
-            </aside>
-
-            <div className="workbench-main">
-              <ScreenGrid selected={selected} onSelect={setSelected} />
-
-              {/* The clock face builder or the drawing editor takes the screen
-                  editor's place while it's open; the screens stay in view
-                  above it. Only one is open at a time. */}
-              {clockFacesSupported && clockFaceEditing ? (
-                <ClockFaceBuilder />
-              ) : drawingsSupported && drawingEditing ? (
-                <DrawingEditor />
-              ) : (
-                selected !== null && <ScreenEditor screen={selected} />
+              {space === "library" && (
+                <LibrarySpace
+                  onShowScreen={(n) => {
+                    setSelected(n);
+                    setSpace("screens");
+                  }}
+                />
+              )}
+              {space === "feeds" && (
+                <FeedsSpace
+                  onShowScreen={(n) => {
+                    setSelected(n);
+                    setSpace("screens");
+                  }}
+                />
+              )}
+              {space === "orb" && (
+                <OrbSpace refreshing={refreshing} onRefresh={handleRefresh} onDisconnect={handleDisconnect} />
               )}
             </div>
-          </div>
+          )
         )}
       </div>
 

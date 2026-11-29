@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { EditorHeader } from "../shell/EditorHeader";
 import {
   BACKGROUND_STYLES,
   clockFaceFile,
@@ -202,15 +203,15 @@ export function ClockFaceBuilder() {
   }
 
   return (
-    <section className="clock-face-builder" aria-labelledby="clock-face-builder-title">
-      <div className="screen-editor-header">
-        <h3 id="clock-face-builder-title">
-          {editor.choosingPreset ? "New clock face: start from" : editor.id ? `Edit ${original?.name ?? "clock face"}` : "New clock face"}
-        </h3>
-        <button type="button" className="screen-editor-discard" onClick={handleClose}>
-          {confirm === "discard" ? "Discard changes" : "Close"}
-        </button>
-      </div>
+    <section className="clock-face-builder editor-stage" aria-labelledby="clock-face-builder-title">
+      <EditorHeader
+        trail={editor.forScreen !== null ? ["Screens", `Screen ${editor.forScreen}`] : ["Library", "Clock faces"]}
+        title={editor.choosingPreset ? "New clock face: start from" : editor.id ? (original?.name ?? "Clock face") : "New clock face"}
+        titleId="clock-face-builder-title"
+        backTo={editor.forScreen !== null ? `screen ${editor.forScreen}` : "Library"}
+        confirmingDiscard={confirm === "discard"}
+        onBack={handleClose}
+      />
 
       {editor.choosingPreset ? (
         <PresetGallery onPick={(presetName, preset) => editEditor({ name: presetName, recipe: preset, choosingPreset: false })} />

@@ -28,7 +28,7 @@ const OK_DOES: Record<string, string> = {
   Parqet: "OK shows the next holdings. A medium press changes the timeframe, a long one resets it.",
 };
 
-// The rail's Orb section: the device's own three buttons, pressed from
+// The Orb space's Buttons: the device's own three buttons, pressed from
 // here. Unlike everything else in the workbench this isn't about the OrbIt
 // screens: Left and Right take the orb to its other widgets, where the five
 // screens pictured in the app aren't what it's showing.

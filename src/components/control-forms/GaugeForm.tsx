@@ -9,6 +9,7 @@ import { boundFeed, withBoundFeed } from "../../lib/feedBindings";
 import { useFeedsStore } from "../../stores/feedsStore";
 import { useEmitOnChange } from "./useEmitOnChange";
 import type { ControlFormProps } from "./types";
+import { isTimeFeed } from "../../lib/feedFormat";
 
 // See TimeForm.tsx for why this uses the schema's input type, not its
 // inferred (post-coercion/default) output type.
@@ -64,7 +65,7 @@ export function GaugeForm({ initialParams, onChange }: ControlFormProps) {
         Value source
         <select value={source} onChange={(e) => handleSourceChange(e.currentTarget.value)}>
           <option value="">Manual</option>
-          {feeds.map((f) => (
+          {feeds.filter((f) => f.id === source || !isTimeFeed(f)).map((f) => (
             <option key={f.id} value={f.id}>
               {f.id}
             </option>
