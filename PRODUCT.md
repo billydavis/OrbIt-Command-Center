@@ -113,7 +113,7 @@ marketing-flavored settings screen.
 
 ## Evidence on Hand
 
-- `OrbitCommandCenter.png`: a real screenshot of the app connected to an orb.
+- `OrbitCommandCenter.webp`: a real screenshot of the app connected to an orb (the status bar cropped off: it shows the Wi-Fi network's name).
 - `src-tauri/icons/icon.png`: the app icon.
 - `examples/`: working feed publishers (`random-feed.ps1`, `fps-feed.ps1`,
   `claude-usage-statusline.ps1`).

@@ -171,7 +171,7 @@ export function ConnectionSettings({ onConnected }: ConnectionSettingsProps) {
         <div className="connection-settings-row">
           <input
             id="device-host"
-            placeholder="e.g. 192.168.1.42 or info-orbs-ab.local"
+            placeholder="e.g. 192.168.1.42 or orbit-station-ab.local"
             value={host}
             onChange={(e) => setHost(e.currentTarget.value)}
             disabled={connecting}

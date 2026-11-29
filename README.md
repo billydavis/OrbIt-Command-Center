@@ -3,7 +3,7 @@
 
   <h1>OrbIt Command Center</h1>
 
-  <p>Five round screens on an <a href="https://github.com/brettdottech/info-orbs">info-orbs</a> device,<br><strong>one desktop app to assign, live-edit, and save layouts for all of them</strong><br>— clock faces, weather, a stock ticker, countdowns, or your own live system stats.</p>
+  <p>Five round screens on an <a href="https://github.com/billydavis/orbit-station">Orbit Station</a> or <a href="https://github.com/brettdottech/info-orbs">info-orbs</a> orb,<br><strong>one desktop app to assign, live-edit, and save layouts for all of them</strong><br>— clock faces, photos, drawings, weather, a stock ticker, countdowns, or your own live system stats.</p>
 
   <p>
     <img src="https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri&logoColor=white" />
@@ -16,19 +16,31 @@
 </div>
 
 A Tauri desktop app (Rust backend, React/TypeScript frontend) that drives the
-[`orbit-api`](docs/orbit-api.md) REST surface exposed by the `OrbItWidget`
-firmware — a visual designer for the device's 5 screens, local named
-profiles you can flip between, and a tray-resident background service that
-pushes live CPU/GPU/RAM stats to a screen automatically.
+[`orbit-api`](docs/orbit-api.md) REST surface exposed by
+[Orbit Station](https://github.com/billydavis/orbit-station) firmware and by the `OrbItWidget` fork of info-orbs —
+a visual designer for the orb's 5 screens, a library of pictures, drawings
+and clock faces to put on them, local named profiles you can flip between,
+and a tray-resident background service that pushes live CPU/GPU/RAM stats
+(and anything else on your PC) to a screen automatically.
 
 <p align="center">
-  <img src="OrbitCommandCenter.png" alt="OrbIt Command Center connected to an orb: tabs for Screens, Library, Feeds and Orb along the top beside the profile menu and Apply; five round screens hung in a row, each over a small label saying what it shows; a strip under them with the Library items that fit the selected screen; and that screen's settings in a panel on the right" width="720" />
+  <img src="OrbitCommandCenter.webp" alt="OrbIt Command Center in dark mode, connected to an orb: tabs for Screens, Library, Feeds and Orb along the top beside the profile menu; five round screens hung in a row (system monitor, a photo, an analog clock, Claude usage, a custom drawing), each over a small label saying what it shows; the analog clock picked, with the Library's clock faces on a strip under the screens and the clock's settings in a panel on the right" width="720" />
 </p>
 
-> **Note:** `OrbItWidget` is a custom firmware fork, not (yet) part of
-> upstream [info-orbs](https://github.com/brettdottech/info-orbs). It isn't
-> currently in a state to submit as a PR upstream, so for now this app only
-> works against that fork rather than stock info-orbs firmware.
+## Works with
+
+- **[Orbit Station](https://github.com/billydavis/orbit-station)**, ESP32-S3 firmware for the orb and the one this
+  app grows with. It has everything here: photos and GIFs, custom clock
+  faces, Makapix pixel art, and Claude plan usage on top of the controls
+  below.
+- **`OrbItWidget`**, a custom fork of
+  [info-orbs](https://github.com/brettdottech/info-orbs) for the classic
+  ESP32 board. It isn't (yet) part of upstream info-orbs, or in a state to
+  submit there, so stock info-orbs firmware won't connect. On this firmware
+  the app also offers the orb's own three buttons.
+
+The app asks the orb what its firmware can do and only offers that: a
+control or feature the board doesn't report doesn't appear.
 
 > **Status:** actively developed, works against real hardware, not yet
 > feature-complete — see [Roadmap](#roadmap).
@@ -48,10 +60,11 @@ npm run tauri dev
 ```
 
 The connect screen scans your network over mDNS and lists every orb running
-the OrbIt widget — click one to connect. Discovery needs firmware with the core
+Orbit Station or the OrbIt widget — click one to connect. Discovery needs firmware with the core
 web service (it advertises `_http._tcp` with an `orbit` TXT record); Windows may
 ask you to allow the app through the firewall the first time it scans. If your
-orb doesn't show up, enter its IP or `info-orbs-XX.local` hostname manually.
+orb doesn't show up, enter its IP or its `.local` hostname
+(`orbit-station-XX.local` or `info-orbs-XX.local`) manually.
 
 To build an installable binary instead:
 
@@ -67,7 +80,7 @@ The device has 5 physical round screens, each independently assigned a
 **control** (`time`, `analogClock`, `gauge`, `sysMonitor`, `weather`,
 `ticker`, `custom`, `screensaver`, `countdown`, or `blank`) with its own
 `params`. The full contract is documented in [`docs/orbit-api.md`](docs/orbit-api.md); this app is one client of it.
-[Orbit Station](https://github.com/billydavis/orbit-station) firmware adds
+Orbit Station adds
 `makapix` (pixel art), `claudeUsage` (Claude plan usage) and `picture` (your
 own photos and GIFs), plus clock face files for `analogClock`; the app offers
 each only to a board that reports it.
