@@ -125,6 +125,27 @@ export interface LibraryPicture {
   /** 1 for a still. */
   frames: number;
   addedAt: number;
+  /** What it was made from, for cropping it again; absent for pictures added before originals were kept. */
+  source?: PictureSource;
+}
+
+/**
+ * The square of a picture used, in the pixels of the picture as it shows
+ * (turned upright): top-left corner and side. It may reach past the edges;
+ * what's outside is black on the orb.
+ */
+export interface PictureCrop {
+  x: number;
+  y: number;
+  side: number;
+}
+
+export interface PictureSource {
+  /** The original's name in the library's originals folder ("{hash}.jpg"). */
+  file: string;
+  width: number;
+  height: number;
+  crop: PictureCrop;
 }
 
 /** The orb's answer to a picture upload; `stored` is false if it already had it. */

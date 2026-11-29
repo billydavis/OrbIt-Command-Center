@@ -71,6 +71,13 @@ pub fn delete(app: &AppHandle, id: &str) -> Result<(), ProfileError> {
     delete_at(&profiles_path(app)?, id)
 }
 
+/// Puts picture `new` wherever a saved profile's picture screens list
+/// `old` (a picture cropped again gets a new hash). Returns how many
+/// profiles changed.
+pub fn replace_picture(app: &AppHandle, old: &str, new: &str) -> Result<usize, ProfileError> {
+    replace_picture_at(&profiles_path(app)?, old, new)
+}
+
 // --- path-parameterized core logic, kept separate from AppHandle/tauri's
 // path resolution above so it can be unit-tested against a temp dir. ---
 
@@ -110,6 +117,41 @@ fn update_at(path: &Path, id: &str, slots: Vec<BulkScreenSlotInput>) -> Result<P
     let updated = profile.clone();
     save_all_at(path, &profiles)?;
     Ok(updated)
+}
+
+fn replace_picture_at(path: &Path, old: &str, new: &str) -> Result<usize, ProfileError> {
+    let mut profiles = list_at(path);
+    let mut changed = 0;
+    for profile in &mut profiles {
+        let mut touched = false;
+        for slot in &mut profile.slots {
+            if slot.control != "picture" {
+                continue;
+            }
+            let Some(list) = slot.params.get_mut("pictures").and_then(|v| v.as_array_mut()) else {
+                continue;
+            };
+            if !list.iter().any(|h| h == old) {
+                continue;
+            }
+            // In order, once each: a list that had both keeps the first.
+            let mut seen = std::collections::HashSet::new();
+            let replaced: Vec<serde_json::Value> = list
+                .iter()
+                .map(|h| if h == old { serde_json::Value::from(new) } else { h.clone() })
+                .filter(|h| seen.insert(h.to_string()))
+                .collect();
+            *list = replaced;
+            touched = true;
+        }
+        if touched {
+            changed += 1;
+        }
+    }
+    if changed > 0 {
+        save_all_at(path, &profiles)?;
+    }
+    Ok(changed)
 }
 
 fn delete_at(path: &Path, id: &str) -> Result<(), ProfileError> {
@@ -205,6 +247,42 @@ mod tests {
         save_at(&path, "A".to_string(), sample_slots()).unwrap();
         let err = delete_at(&path, "nope").unwrap_err();
         assert!(matches!(err, ProfileError::NotFound(_)));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn replace_picture_swaps_the_hash_in_picture_screens_only() {
+        let path = temp_profiles_path();
+        let slots = vec![
+            BulkScreenSlotInput {
+                screen: 0,
+                control: "picture".to_string(),
+                params: serde_json::json!({ "pictures": ["aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"], "seconds": 30 }),
+            },
+            BulkScreenSlotInput {
+                screen: 1,
+                control: "picture".to_string(),
+                params: serde_json::json!({ "pictures": ["cccccccccccccccc", "aaaaaaaaaaaaaaaa"] }),
+            },
+            BulkScreenSlotInput {
+                screen: 2,
+                control: "custom".to_string(),
+                params: serde_json::json!({ "pictures": ["aaaaaaaaaaaaaaaa"] }),
+            },
+        ];
+        save_at(&path, "Uses it".to_string(), slots).unwrap();
+        save_at(&path, "Doesn't".to_string(), sample_slots()).unwrap();
+
+        assert_eq!(replace_picture_at(&path, "aaaaaaaaaaaaaaaa", "cccccccccccccccc").unwrap(), 1);
+        let profiles = list_at(&path);
+        let params = |i: usize| profiles[0].slots[i].params["pictures"].clone();
+        assert_eq!(params(0), serde_json::json!(["cccccccccccccccc", "bbbbbbbbbbbbbbbb"]));
+        // It already had the new one: listed once.
+        assert_eq!(params(1), serde_json::json!(["cccccccccccccccc"]));
+        // Not a picture screen: left alone.
+        assert_eq!(params(2), serde_json::json!(["aaaaaaaaaaaaaaaa"]));
+        assert_eq!(profiles[0].slots[0].params["seconds"], 30);
+        assert_eq!(replace_picture_at(&path, "aaaaaaaaaaaaaaaa", "dddddddddddddddd").unwrap(), 0);
         let _ = std::fs::remove_file(&path);
     }
 

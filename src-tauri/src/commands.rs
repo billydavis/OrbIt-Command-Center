@@ -254,11 +254,36 @@ pub async fn import_picture(app: AppHandle, request: tauri::ipc::Request<'_>) ->
     let bytes = bytes.clone();
     let library = Library::for_app(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let prepared = prepare::prepare(&bytes)?;
-        library.add(&name, prepared)
+        let prepared = prepare::prepare(&bytes, None)?;
+        library.add(&name, prepared, &bytes)
     })
     .await
     .map_err(|e| PictureError::Io(e.to_string()))?
+}
+
+/// Makes a library picture again from its original with another crop. The
+/// new file has a new hash, which takes the old one's place in the library
+/// and in saved profiles; the frontend replaces it in screen drafts. Making
+/// a GIF's frames can take a few seconds, so it's done off the async
+/// runtime.
+#[tauri::command]
+pub async fn recrop_picture(app: AppHandle, hash: String, crop: prepare::Crop) -> Result<Picture, PictureError> {
+    let library = Library::for_app(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let picture = library.recrop(&hash, crop)?;
+        if picture.hash != hash {
+            profile_store::replace_picture(&app, &hash, &picture.hash).map_err(|e| PictureError::Io(e.to_string()))?;
+        }
+        Ok(picture)
+    })
+    .await
+    .map_err(|e| PictureError::Io(e.to_string()))?
+}
+
+/// The file a library picture was made from, raw, for the cropper.
+#[tauri::command]
+pub fn read_picture_original(app: AppHandle, hash: String) -> Result<tauri::ipc::Response, PictureError> {
+    Ok(tauri::ipc::Response::new(Library::for_app(&app)?.read_original(&hash)?))
 }
 
 #[tauri::command]

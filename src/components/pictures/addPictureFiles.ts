@@ -10,13 +10,14 @@ const TOAST_KEY = "pictures-add";
 
 /**
  * Adds files to the picture library and says in a toast which couldn't be
- * added and why. Returns the pictures that were (or were already there),
- * in the order given.
+ * added and why. One file on its own opens the cropper (several get their
+ * middle square; any can be cropped later). Returns the pictures that were
+ * added (or were already there), in the order given.
  */
 export async function addPictureFiles(files: File[]): Promise<LibraryPicture[]> {
   const toasts = useToastStore.getState();
   toasts.dismiss(TOAST_KEY);
-  const { added, failed } = await usePicturesStore.getState().importFiles(files);
+  const { added, created, failed } = await usePicturesStore.getState().importFiles(files);
   if (failed.length === 1) {
     toasts.show({ key: TOAST_KEY, tone: "alert", title: `Couldn't add ${failed[0].name}`, detail: failed[0].message });
   } else if (failed.length > 1) {
@@ -26,6 +27,9 @@ export async function addPictureFiles(files: File[]): Promise<LibraryPicture[]> 
       title: `Couldn't add ${failed.length} of the files`,
       detail: failed.map((f) => `${f.name}: ${f.message}`).join(" "),
     });
+  }
+  if (files.length === 1 && added.length === 1 && added[0].source) {
+    usePicturesStore.getState().openCropper(added[0].hash, created.includes(added[0].hash));
   }
   return added;
 }

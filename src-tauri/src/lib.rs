@@ -56,6 +56,8 @@ pub fn run() {
             commands::rename_picture,
             commands::delete_picture,
             commands::read_picture,
+            commands::recrop_picture,
+            commands::read_picture_original,
             commands::upload_picture,
             commands::list_orb_pictures,
             commands::delete_orb_picture,

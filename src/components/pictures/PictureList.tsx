@@ -100,6 +100,7 @@ function describe(picture: LibraryPicture): string {
 function PictureDetails({ picture, onDeleted }: { picture: LibraryPicture; onDeleted: () => void }) {
   const rename = usePicturesStore((s) => s.rename);
   const remove = usePicturesStore((s) => s.remove);
+  const openCropper = usePicturesStore((s) => s.openCropper);
   // Screens set to show it now, in the draft (what's being edited).
   const draft = useLayoutDraftStore((s) => s.draft);
   const usedOn = Object.entries(draft)
@@ -164,6 +165,19 @@ function PictureDetails({ picture, onDeleted }: { picture: LibraryPicture; onDel
         {describe(picture)}
         {usedOn.length > 0 && ` · on screen ${usedOn.join(", ")}`}
       </p>
+      {!confirming && (
+        <button
+          type="button"
+          disabled={!picture.source}
+          title={picture.source ? undefined : "Added before the app kept the files pictures are made from"}
+          onClick={() => openCropper(picture.hash)}
+        >
+          Crop…
+        </button>
+      )}
+      {!picture.source && !confirming && (
+        <p className="field-hint">To crop it, add the file again: it keeps its name and place.</p>
+      )}
       {confirming ? (
         <div className="button-row">
           <button type="button" className="destructive" disabled={!armed} onClick={() => void handleDelete()}>

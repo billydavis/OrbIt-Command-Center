@@ -11,6 +11,7 @@ import type {
   OrbButton,
   LibraryPicture,
   OrbPictures,
+  PictureCrop,
   PictureStored,
   PressLength,
   Profile,
@@ -125,6 +126,20 @@ export function deletePicture(hash: string): Promise<void> {
 /** A library picture's file, as the orb takes it. */
 export function readPicture(hash: string): Promise<ArrayBuffer> {
   return invoke("read_picture", { hash });
+}
+
+/** The file a library picture was made from, as it was added. */
+export function readPictureOriginal(hash: string): Promise<ArrayBuffer> {
+  return invoke("read_picture_original", { hash });
+}
+
+/**
+ * Makes a library picture again with another crop. It comes back with a new
+ * hash (unless the crop made the same file), which has already replaced the
+ * old one in the library and in saved profiles.
+ */
+export function recropPicture(hash: string, crop: PictureCrop): Promise<LibraryPicture> {
+  return invoke("recrop_picture", { hash, crop });
 }
 
 /** Sends a library picture to the orb. Slow, and the orb answers nothing else meanwhile. */

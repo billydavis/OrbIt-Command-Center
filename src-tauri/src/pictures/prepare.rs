@@ -12,8 +12,10 @@
 //! - An animated WebP becomes a still of its first frame: the board would
 //!   show only that anyway.
 //!
-//! The middle square is used. The screen is round, so the corners of the
-//! file never show.
+//! A crop picks the square of the picture to use: by default its middle
+//! square. It may reach past the picture's edges (zoomed out, to show all
+//! of a panorama), and what's outside is black. The screen is round, so the
+//! corners of the file never show.
 
 use std::io::Cursor;
 
@@ -22,7 +24,7 @@ use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::{CompressionType, FilterType as PngFilter, PngEncoder};
 use image::imageops::FilterType;
 use image::metadata::Orientation;
-use image::{AnimationDecoder, DynamicImage, ImageDecoder, ImageEncoder, ImageFormat, ImageReader, RgbImage};
+use image::{AnimationDecoder, DynamicImage, ImageDecoder, ImageEncoder, ImageFormat, ImageReader, RgbImage, RgbaImage};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -56,6 +58,39 @@ impl PictureFormat {
     }
 }
 
+/// The square of a picture that's used, in the pixels of the picture as it
+/// shows (turned upright): its top-left corner and side. It may reach past
+/// the edges; what's outside is black.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Crop {
+    pub x: f64,
+    pub y: f64,
+    pub side: f64,
+}
+
+impl Crop {
+    /// The middle square of a `width` x `height` picture: what a picture
+    /// gets until someone crops it.
+    pub fn middle(width: u32, height: u32) -> Self {
+        let side = width.min(height);
+        Self { x: ((width - side) / 2) as f64, y: ((height - side) / 2) as f64, side: side as f64 }
+    }
+
+    /// Whether it's a square that shows some of a `width` x `height`
+    /// picture, no smaller than a pixel and no bigger than twice the
+    /// picture's longer side.
+    fn fits(&self, width: u32, height: u32) -> bool {
+        let (w, h) = (width as f64, height as f64);
+        [self.x, self.y, self.side].iter().all(|v| v.is_finite())
+            && self.side >= 1.0
+            && self.side <= 2.0 * w.max(h)
+            && self.x < w
+            && self.y < h
+            && self.x + self.side > 0.0
+            && self.y + self.side > 0.0
+    }
+}
+
 /// A finished picture file, ready to store and send.
 #[derive(Debug)]
 pub struct Prepared {
@@ -63,6 +98,11 @@ pub struct Prepared {
     pub format: PictureFormat,
     /// 1 for a still.
     pub frames: usize,
+    /// The picture it was made from, as it shows (turned upright).
+    pub width: u32,
+    pub height: u32,
+    /// The square used.
+    pub crop: Crop,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -79,6 +119,8 @@ pub enum PrepareError {
     TooBig,
     #[error("Couldn't make the picture file: {0}")]
     Encode(String),
+    #[error("That crop is off the picture.")]
+    BadCrop,
 }
 
 fn unreadable(e: impl std::fmt::Display) -> PrepareError {
@@ -101,34 +143,66 @@ pub fn valid_hash(hash: &str) -> bool {
     hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-/// The file the board takes, made from `bytes` (any JPEG, PNG, GIF, WebP or BMP).
-pub fn prepare(bytes: &[u8]) -> Result<Prepared, PrepareError> {
-    prepare_within(bytes, MAX_BYTES)
+/// The file the board takes, made from `bytes` (any JPEG, PNG, GIF, WebP or
+/// BMP) and the square of it to use (its middle square if `None`).
+pub fn prepare(bytes: &[u8], crop: Option<Crop>) -> Result<Prepared, PrepareError> {
+    prepare_within(bytes, crop, MAX_BYTES)
 }
 
-fn prepare_within(bytes: &[u8], max_bytes: usize) -> Result<Prepared, PrepareError> {
+/// The extension for an original file, from what it holds.
+pub fn source_extension(bytes: &[u8]) -> &'static str {
+    match image::guess_format(bytes) {
+        Ok(ImageFormat::Jpeg) => "jpg",
+        Ok(ImageFormat::Png) => "png",
+        Ok(ImageFormat::Gif) => "gif",
+        Ok(ImageFormat::WebP) => "webp",
+        Ok(ImageFormat::Bmp) => "bmp",
+        _ => "bin",
+    }
+}
+
+fn prepare_within(bytes: &[u8], crop: Option<Crop>, max_bytes: usize) -> Result<Prepared, PrepareError> {
     if bytes.len() > MAX_INPUT_BYTES {
         return Err(PrepareError::InputTooBig);
     }
     let format = image::guess_format(bytes).map_err(|_| PrepareError::NotAPicture)?;
+    let done = |file, format, frames, width, height, crop| Prepared { file, format, frames, width, height, crop };
     match format {
         ImageFormat::Gif => {
-            let mut frames = gif_frames(bytes)?;
+            let (w, h) = GifDecoder::new(Cursor::new(bytes)).map_err(unreadable)?.dimensions();
+            let crop = checked(crop, w, h)?;
+            let mut frames = gif_frames(bytes, crop)?;
             if frames.len() > 1 {
-                return animated(frames, max_bytes);
+                let made = animated(frames, max_bytes)?;
+                return Ok(Prepared { width: w, height: h, crop, ..made });
             }
             let (still, _) = frames.pop().ok_or_else(|| unreadable("the GIF has no frames"))?;
-            Ok(Prepared { file: png(&still)?, format: PictureFormat::Png, frames: 1 })
+            Ok(done(png(&still)?, PictureFormat::Png, 1, w, h, crop))
         }
         ImageFormat::Jpeg | ImageFormat::WebP => {
-            let still = fit(&decode_upright(bytes)?);
-            Ok(Prepared { file: jpeg(&still)?, format: PictureFormat::Jpeg, frames: 1 })
+            let image = decode_upright(bytes)?;
+            let (w, h) = (image.width(), image.height());
+            let crop = checked(crop, w, h)?;
+            Ok(done(jpeg(&fit(&image, crop))?, PictureFormat::Jpeg, 1, w, h, crop))
         }
         ImageFormat::Png | ImageFormat::Bmp => {
-            let still = fit(&decode_upright(bytes)?);
-            Ok(Prepared { file: png(&still)?, format: PictureFormat::Png, frames: 1 })
+            let image = decode_upright(bytes)?;
+            let (w, h) = (image.width(), image.height());
+            let crop = checked(crop, w, h)?;
+            Ok(done(png(&fit(&image, crop))?, PictureFormat::Png, 1, w, h, crop))
         }
         _ => Err(PrepareError::NotAPicture),
+    }
+}
+
+/// `crop`, or the middle square if there's none; an error if it's off the
+/// picture.
+fn checked(crop: Option<Crop>, width: u32, height: u32) -> Result<Crop, PrepareError> {
+    let crop = crop.unwrap_or_else(|| Crop::middle(width, height));
+    if crop.fits(width, height) {
+        Ok(crop)
+    } else {
+        Err(PrepareError::BadCrop)
     }
 }
 
@@ -145,15 +219,27 @@ fn decode_upright(bytes: &[u8]) -> Result<DynamicImage, PrepareError> {
     Ok(image)
 }
 
-/// The middle square of `image` at `SIZE` x `SIZE`, see-through parts on
-/// black (the board has nothing behind a picture). A small picture is
-/// enlarged pixel for pixel, so pixel art stays sharp.
-fn fit(image: &DynamicImage) -> RgbImage {
+/// The `crop` square of `image` at `SIZE` x `SIZE`, see-through parts and
+/// anything past the picture's edges on black (the board has nothing behind
+/// a picture). A small picture is enlarged pixel for pixel, so pixel art
+/// stays sharp.
+fn fit(image: &DynamicImage, crop: Crop) -> RgbImage {
     let (w, h) = (image.width(), image.height());
-    let side = w.min(h);
-    let square = image.crop_imm((w - side) / 2, (h - side) / 2, side, side);
-    let filter = if side < SIZE { FilterType::Nearest } else { FilterType::Lanczos3 };
-    let rgba = square.resize_exact(SIZE, SIZE, filter).to_rgba8();
+    let filter = if w.min(h) < SIZE { FilterType::Nearest } else { FilterType::Lanczos3 };
+    let scale = SIZE as f64 / crop.side;
+    // The whole pixels of the picture the square covers, and where they land.
+    let (sx0, sy0) = (crop.x.max(0.0).floor() as u32, crop.y.max(0.0).floor() as u32);
+    let sx1 = ((crop.x + crop.side).min(w as f64).ceil() as u32).max(sx0);
+    let sy1 = ((crop.y + crop.side).min(h as f64).ceil() as u32).max(sy0);
+    let dx0 = ((sx0 as f64 - crop.x) * scale).round() as i64;
+    let dy0 = ((sy0 as f64 - crop.y) * scale).round() as i64;
+    let dw = ((sx1 as f64 - crop.x) * scale).round() as i64 - dx0;
+    let dh = ((sy1 as f64 - crop.y) * scale).round() as i64 - dy0;
+    let mut rgba = RgbaImage::new(SIZE, SIZE); // see-through, so black below
+    if sx1 > sx0 && sy1 > sy0 && dw > 0 && dh > 0 {
+        let piece = image.crop_imm(sx0, sy0, sx1 - sx0, sy1 - sy0).resize_exact(dw as u32, dh as u32, filter);
+        image::imageops::replace(&mut rgba, &piece.to_rgba8(), dx0, dy0);
+    }
     let mut rgb = RgbImage::new(SIZE, SIZE);
     for (out, px) in rgb.pixels_mut().zip(rgba.pixels()) {
         let a = px[3] as u16;
@@ -179,9 +265,9 @@ fn png(still: &RgbImage) -> Result<Vec<u8>, PrepareError> {
     Ok(out)
 }
 
-/// A GIF's frames as they show (each drawn over the ones before it), fitted
-/// to the screen, with how long each shows in milliseconds.
-fn gif_frames(bytes: &[u8]) -> Result<Vec<(RgbImage, u32)>, PrepareError> {
+/// A GIF's frames as they show (each drawn over the ones before it), cropped
+/// and fitted to the screen, with how long each shows in milliseconds.
+fn gif_frames(bytes: &[u8], crop: Crop) -> Result<Vec<(RgbImage, u32)>, PrepareError> {
     let decoder = GifDecoder::new(Cursor::new(bytes)).map_err(unreadable)?;
     let mut frames = Vec::new();
     for frame in decoder.into_frames() {
@@ -191,21 +277,30 @@ fn gif_frames(bytes: &[u8]) -> Result<Vec<(RgbImage, u32)>, PrepareError> {
         }
         let (numer, denom) = frame.delay().numer_denom_ms();
         let ms = numer.checked_div(denom).unwrap_or(0);
-        frames.push((fit(&DynamicImage::ImageRgba8(frame.into_buffer())), ms));
+        frames.push((fit(&DynamicImage::ImageRgba8(frame.into_buffer()), crop), ms));
     }
     Ok(frames)
 }
 
+/// The source size and crop are the caller's to fill in.
 fn animated(frames: Vec<(RgbImage, u32)>, max_bytes: usize) -> Result<Prepared, PrepareError> {
+    let made = |file, format, frames| Prepared {
+        file,
+        format,
+        frames,
+        width: SIZE,
+        height: SIZE,
+        crop: Crop::middle(SIZE, SIZE),
+    };
     let mut frames = merge_repeats(frames);
     loop {
         if frames.len() == 1 {
             // Nothing moves once it's on the screen.
-            return Ok(Prepared { file: png(&frames[0].0)?, format: PictureFormat::Png, frames: 1 });
+            return Ok(made(png(&frames[0].0)?, PictureFormat::Png, 1));
         }
         let file = gif(&frames)?;
         if file.len() <= max_bytes {
-            return Ok(Prepared { file, format: PictureFormat::Gif, frames: frames.len() });
+            return Ok(made(file, PictureFormat::Gif, frames.len()));
         }
         if frames.len() <= 2 {
             return Err(PrepareError::TooBig);
@@ -353,7 +448,7 @@ mod tests {
                 *p = Rgba([0, 255, 0, 255]);
             }
         }
-        let made = prepare(&encoded(DynamicImage::ImageRgba8(photo).into_rgb8().into(), ImageFormat::Jpeg)).unwrap();
+        let made = prepare(&encoded(DynamicImage::ImageRgba8(photo).into_rgb8().into(), ImageFormat::Jpeg), None).unwrap();
 
         assert_eq!(made.format, PictureFormat::Jpeg);
         assert!(baseline(&made.file));
@@ -366,8 +461,9 @@ mod tests {
 
     #[test]
     fn a_png_stays_a_png_with_see_through_parts_on_black() {
-        let made = prepare(&encoded(DynamicImage::ImageRgba8(solid(300, 300, [255, 255, 255, 0])), ImageFormat::Png))
-            .unwrap();
+        let made =
+            prepare(&encoded(DynamicImage::ImageRgba8(solid(300, 300, [255, 255, 255, 0])), ImageFormat::Png), None)
+                .unwrap();
         assert_eq!(made.format, PictureFormat::Png);
         let back = image::load_from_memory(&made.file).unwrap().into_rgb8();
         assert_eq!(back.dimensions(), (SIZE, SIZE));
@@ -378,7 +474,7 @@ mod tests {
     fn small_pixel_art_is_enlarged_without_blurring() {
         let mut art = solid(2, 2, [255, 0, 0, 255]);
         art.put_pixel(1, 0, Rgba([0, 0, 255, 255]));
-        let made = prepare(&encoded(DynamicImage::ImageRgba8(art), ImageFormat::Png)).unwrap();
+        let made = prepare(&encoded(DynamicImage::ImageRgba8(art), ImageFormat::Png), None).unwrap();
         let back = image::load_from_memory(&made.file).unwrap().into_rgb8();
         assert_eq!(*back.get_pixel(119, 0), Rgb([255, 0, 0]));
         assert_eq!(*back.get_pixel(120, 0), Rgb([0, 0, 255]));
@@ -386,7 +482,7 @@ mod tests {
 
     #[test]
     fn a_one_frame_gif_becomes_a_png() {
-        let made = prepare(&source_gif(&[solid(100, 100, [0, 0, 255, 255])], 100)).unwrap();
+        let made = prepare(&source_gif(&[solid(100, 100, [0, 0, 255, 255])], 100), None).unwrap();
         assert_eq!(made.format, PictureFormat::Png);
         assert_eq!(made.frames, 1);
     }
@@ -396,7 +492,7 @@ mod tests {
         let a = solid(120, 120, [0, 0, 0, 255]);
         let mut b = a.clone();
         b.put_pixel(10, 10, Rgba([255, 255, 255, 255]));
-        let made = prepare(&source_gif(&[a.clone(), a, b], 100)).unwrap();
+        let made = prepare(&source_gif(&[a.clone(), a, b], 100), None).unwrap();
 
         assert_eq!(made.format, PictureFormat::Gif);
         assert_eq!(made.frames, 2);
@@ -455,6 +551,79 @@ mod tests {
 
     #[test]
     fn what_isnt_a_picture_is_refused() {
-        assert_eq!(prepare(b"not a picture at all").unwrap_err(), PrepareError::NotAPicture);
+        assert_eq!(prepare(b"not a picture at all", None).unwrap_err(), PrepareError::NotAPicture);
+    }
+
+    /// 400x200: red left half, blue right half.
+    fn two_halves() -> Vec<u8> {
+        let mut image = RgbaImage::from_pixel(400, 200, Rgba([255, 0, 0, 255]));
+        for (x, _, p) in image.enumerate_pixels_mut() {
+            if x >= 200 {
+                *p = Rgba([0, 0, 255, 255]);
+            }
+        }
+        encoded(DynamicImage::ImageRgba8(image), ImageFormat::Png)
+    }
+
+    #[test]
+    fn no_crop_is_the_middle_square_and_says_so() {
+        let source = two_halves();
+        let made = prepare(&source, None).unwrap();
+        assert_eq!((made.width, made.height), (400, 200));
+        assert_eq!(made.crop, Crop { x: 100.0, y: 0.0, side: 200.0 });
+        // Exactly the same file as asking for the middle square.
+        assert_eq!(prepare(&source, Some(Crop::middle(400, 200))).unwrap().file, made.file);
+    }
+
+    #[test]
+    fn a_crop_picks_the_square_used() {
+        let made = prepare(&two_halves(), Some(Crop { x: 200.0, y: 0.0, side: 200.0 })).unwrap();
+        let back = image::load_from_memory(&made.file).unwrap().into_rgb8();
+        assert_eq!(*back.get_pixel(5, 5), Rgb([0, 0, 255]));
+        assert_eq!(*back.get_pixel(235, 235), Rgb([0, 0, 255]));
+    }
+
+    #[test]
+    fn zoomed_out_shows_the_whole_picture_on_black() {
+        // The whole 400x200 in a 400 square: the picture fills the middle
+        // half, top and bottom quarters black.
+        let made = prepare(&two_halves(), Some(Crop { x: 0.0, y: -100.0, side: 400.0 })).unwrap();
+        let back = image::load_from_memory(&made.file).unwrap().into_rgb8();
+        assert_eq!(*back.get_pixel(60, 20), Rgb([0, 0, 0]));
+        assert_eq!(*back.get_pixel(60, 120), Rgb([255, 0, 0]));
+        assert_eq!(*back.get_pixel(180, 120), Rgb([0, 0, 255]));
+        assert_eq!(*back.get_pixel(180, 220), Rgb([0, 0, 0]));
+    }
+
+    #[test]
+    fn a_gif_is_cropped_every_frame() {
+        let mut a = solid(200, 100, [255, 0, 0, 255]);
+        for x in 100..200 {
+            for y in 0..100 {
+                a.put_pixel(x, y, Rgba([0, 0, 255, 255]));
+            }
+        }
+        let mut b = a.clone();
+        b.put_pixel(150, 50, Rgba([255, 255, 255, 255]));
+        let made = prepare(&source_gif(&[a, b], 100), Some(Crop { x: 100.0, y: 0.0, side: 100.0 })).unwrap();
+        assert_eq!(made.format, PictureFormat::Gif);
+        assert_eq!((made.width, made.height), (200, 100));
+        let shown = frames_of(&made.file);
+        assert_eq!(*shown[0].buffer().get_pixel(10, 10), Rgba([0, 0, 255, 255]));
+        assert_eq!(*shown[1].buffer().get_pixel(10, 10), Rgba([0, 0, 255, 255]));
+    }
+
+    #[test]
+    fn a_crop_off_the_picture_is_refused() {
+        let source = two_halves();
+        for crop in [
+            Crop { x: 400.0, y: 0.0, side: 100.0 },
+            Crop { x: -200.0, y: 0.0, side: 100.0 },
+            Crop { x: 0.0, y: 0.0, side: 0.5 },
+            Crop { x: 0.0, y: 0.0, side: 801.0 },
+            Crop { x: f64::NAN, y: 0.0, side: 100.0 },
+        ] {
+            assert_eq!(prepare(&source, Some(crop)).unwrap_err(), PrepareError::BadCrop, "{crop:?}");
+        }
     }
 }

@@ -7,6 +7,7 @@ import { ScreenGrid } from "./components/designer/ScreenGrid";
 import { ScreenEditor } from "./components/designer/ScreenEditor";
 import { ProfileList } from "./components/profiles/ProfileList";
 import { FeedsDrawer } from "./components/feeds/FeedsDrawer";
+import { PictureCropper } from "./components/pictures/PictureCropper";
 import { FeedsPanel } from "./components/feeds/FeedsPanel";
 import { OrbButtons } from "./components/device/OrbButtons";
 import { ClockFaceBuilder } from "./components/clockfaces/ClockFaceBuilder";
@@ -368,6 +369,7 @@ function App() {
       </div>
 
       <FeedsDrawer open={feedsOpen} onClose={() => setFeedsOpen(false)} />
+      <PictureCropper />
 
       {toasts}
 
