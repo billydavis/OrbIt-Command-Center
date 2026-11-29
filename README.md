@@ -67,8 +67,10 @@ The device has 5 physical round screens, each independently assigned a
 **control** (`time`, `analogClock`, `gauge`, `sysMonitor`, `weather`,
 `ticker`, `custom`, `screensaver`, `countdown`, or `blank`) with its own
 `params`. The full contract is documented in [`docs/orbit-api.md`](docs/orbit-api.md); this app is one client of it.
-Orbit Station firmware adds `makapix` (pixel art) and `claudeUsage` (Claude
-plan usage); the app offers them only to a board that reports them.
+[Orbit Station](https://github.com/billydavis/orbit-station) firmware adds
+`makapix` (pixel art), `claudeUsage` (Claude plan usage) and `picture` (your
+own photos and GIFs), plus clock face files for `analogClock`; the app offers
+each only to a board that reports it.
 
 | Piece | Purpose |
 | ----- | ------- |
@@ -78,6 +80,10 @@ plan usage); the app offers them only to a board that reports them.
 | Countdown | Action-driven (set/pause/resume/restart/stop) rather than a saved config, so it gets its own always-live panel instead of going through Apply Layout |
 | sysMonitor loop | A background task (Rust, ~5s interval) reads local CPU/RAM via `sysinfo` and GPU stats via `nvidia-smi` (best-effort, NVIDIA-only) and pushes them to whichever screen is assigned `sysMonitor` — keeps running from the system tray even with the window closed |
 | Feeds | Named live numbers a `gauge` can follow instead of a typed-in value: the CPU/RAM/GPU readings one by one (`sys.cpu`, ...), plus anything another app on this PC posts to `http://127.0.0.1:47800/feeds/{name}` — see [`docs/feeds-api.md`](docs/feeds-api.md). A `claudeUsage` screen follows four at once (`claude.session`, `claude.week` and their reset times), which Claude Code's status line can publish. The app pushes each bound screen its feeds' latest values, at most once a second |
+| Clock faces | A builder for `analogClock` faces (dial, numerals, hands, colours, a photo behind) on Orbit Station, saved in the app (`clock-faces.json`) and uploaded to the screen that uses one on Apply |
+| Pictures | A picture library in the rail: drop photos or GIFs (JPEG, PNG, GIF, WebP, BMP) and each is made into the 240x240 file the board takes, a GIF kept animated and thinned to fit in 1 MB. A Pictures screen shows one or a slideshow. Apply asks the orb which it already holds and sends only the rest, and the picture form warns when they won't fit in the orb's room |
+| Cropper | Adding one picture opens it, as does **Crop…** in a picture's details: drag and zoom the original under a round window the screen's shape, zoomed out as far as the whole picture with black around it. The original is kept, so a picture can be cropped again without losing quality; the re-cropped one replaces the old everywhere, saved profiles included |
+| About | From the app menu: the version and the build's git commit and date, the connected orb's firmware and commit, links to both repos, the licence, the data folder, and **Copy details** for a bug report |
 | Reconnect handling | Any failed request that means the device dropped off the network (not just a rejected one) drops the app back to the connect screen instead of silently going stale |
 
 All state the device itself needs to keep across reboots lives on the
@@ -95,8 +101,11 @@ of truth.
 - `src-tauri/src/feeds/` — the feed table (`registry.rs`), the local ingest
   endpoint (`server.rs`), screen-to-feed bindings (`bindings.rs`), and the
   loop that pushes bound screens their values (`pusher.rs`)
-- `src-tauri/src/persistence/` — local profile storage (`profiles.rs`),
-  atomic JSON read/write (`store.rs`)
+- `src-tauri/src/persistence/` — local profile and clock face storage
+  (`profiles.rs`, `clock_faces.rs`), atomic JSON read/write (`store.rs`)
+- `src-tauri/src/pictures/` — making the board's picture file from any
+  picture and crop (`prepare.rs`), and the library with the originals it was
+  made from (`library.rs`)
 - `src-tauri/src/tray/` — tray icon, menu, and close-to-tray window behavior
 - `src-tauri/src/commands.rs`, `state.rs` — the Tauri command surface and
   shared app state
@@ -106,8 +115,14 @@ of truth.
   `index.ts`
 - `src/components/profiles/` — save/list/apply/delete UI for local profiles
 - `src/stores/` — Zustand stores: `deviceStore` (connection state),
-  `layoutDraftStore` (live vs. unsaved-draft per screen), `profilesStore`
+  `layoutDraftStore` (live vs. unsaved-draft per screen), `profilesStore`,
+  `picturesStore` (the library and the cropper)
 - `src/components/feeds/` — the Feeds drawer
+- `src/components/clockfaces/` — the clock face builder and list
+- `src/components/pictures/` — the rail's picture library, its thumbnails,
+  adding files, and the cropper
+- `src/components/settings/` — the app menu (`SettingsMenu.tsx`) and About
+- `src/lib/pictureSync.ts` — sending a layout's pictures to the orb on Apply
 - `docs/orbit-api.md` — the REST API spec this app implements against
 - `docs/feeds-api.md` — the local endpoint other apps push feeds to
 - `examples/` — example feed publishers: `random-feed.ps1` (a number that

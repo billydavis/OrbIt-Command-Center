@@ -227,6 +227,9 @@ is tinted to the same neutral hue as everything else, not a flat black.
   and inputs, signaling "this is a pressable/editable object."
 - **Tile shadow** (`box-shadow: 0 2px 6px var(--color-shadow)`): the five
   round screen tiles, the system's one deliberately physical element.
+- **Overlay shadow**: drawers (`-6px 0 18px`) and dialogs (`0 12px 32px`),
+  over a dimmed scrim, because they float above the app rather than sit in
+  it. Nothing in the page itself gets one.
 
 ### Named Rules
 **The Flat Panel Rule.** No panel, card grouping, or section ever gets a
@@ -240,9 +243,12 @@ any component.
 
 ### Buttons
 - **Shape:** 8px corner radius (`border-radius: 8px`)
-- **Primary:** Surface background / ink text at rest; border shifts to
-  Signal Cyan on hover/focus-visible — no separate "primary" vs.
-  "secondary" button style exists yet.
+- **Default:** Surface background / ink text at rest; border shifts to
+  Signal Cyan on hover/focus-visible.
+- **Save:** the one action that finishes an editor or dialog (the clock
+  face builder's Save, the cropper's Save crop) is filled Signal Cyan with
+  surface text, semibold. One per view; Apply Layout stays the only filled
+  button in Pending Amber.
 - **Hover / Focus:** `border-color: var(--color-signal)`; active state
   darkens the border to `var(--color-signal-active)` and fills with
   Surface Tint.
@@ -298,6 +304,23 @@ these readings is one of the four states the signal colors are reserved
 for. Numbers use `.mono-num`; labels stay in the body font.  Below 860px wide, uptime/heap/build drop out
 before anything truncates.
 
+### Dialog
+For something done or read as a whole and then closed: the picture
+cropper (save or throw away the crop) and About. Centered, 12px radius,
+Surface background, a 1px divider border and the overlay shadow, over a
+scrim that dims the app; clicking the scrim, Escape or the ✕ closes it (in
+the cropper, the same as Cancel). The heading row is the drawers'. A
+setting that applies the moment it's changed, like Appearance, is never a
+dialog: it opens in the menu's own panel so the app behind it can be
+watched changing.
+
+### Picture tiles
+Pictures show round, as the screen does (the corners of a picture never
+show there), on black, which is what the orb has behind a picture. An
+animated GIF plays in its tile. A picture the app doesn't have shows as a
+question mark. In the cropper the original sits under a round window the
+screen's shape, dimmed outside it, with a thin ring at the edge.
+
 ### Workbench layout
 Connected, the body is two columns. A 250px **rail** runs the full height
 of the window's left edge, on its own neutral (`--color-rail`, one step
@@ -313,7 +336,10 @@ Profiles (one row each: the name and five small screen pictures; clicking
 the row applies it and leaves it highlighted until the layout is next
 changed. Right-clicking a row (or the keyboard's menu key) opens a
 small menu with Apply, Update with current layout and Delete, so nothing
-in the row moves on hover. A plus in the heading saves the current layout) and Feeds (id, live value, a thin bar for where the value sits
+in the row moves on hover. A plus in the heading saves the current layout), Pictures (the library as
+round thumbnails; a plus in the heading or a drop adds files, and picking
+one shows its name, size, which screens use it, Crop… and Delete…) and
+Feeds (id, live value, a thin bar for where the value sits
 in its range; clicking one puts it on the selected screen as a draft).
 Nothing lives behind a drawer except feed details (ages, deleting, the
 push address). The main column is the screen row, then the editor in two
