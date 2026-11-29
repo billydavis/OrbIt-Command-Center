@@ -128,6 +128,16 @@ export function readPicture(hash: string): Promise<ArrayBuffer> {
   return invoke("read_picture", { hash });
 }
 
+/** Where the app keeps its data (pictures, profiles, clock faces). */
+export function dataFolder(): Promise<string> {
+  return invoke("data_folder");
+}
+
+/** Opens the app's data folder in the file manager. */
+export function openDataFolder(): Promise<void> {
+  return invoke("open_data_folder");
+}
+
 /** The file a library picture was made from, as it was added. */
 export function readPictureOriginal(hash: string): Promise<ArrayBuffer> {
   return invoke("read_picture_original", { hash });

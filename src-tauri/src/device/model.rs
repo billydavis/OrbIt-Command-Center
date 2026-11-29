@@ -42,6 +42,9 @@ pub struct SystemInfo {
     pub min_free_heap: u64,
     /// Compile timestamp, e.g. "Sep 20 2026 14:03:11".
     pub firmware_built: String,
+    /// The git commit it was built from, "+dirty" with uncommitted changes
+    /// (Orbit Station only).
+    pub firmware_commit: Option<String>,
     /// The widget on screen now, by its `getName()` (e.g. "OrbIt"). `None`
     /// on firmware that doesn't report it here.
     pub widget: Option<String>,

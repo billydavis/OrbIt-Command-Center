@@ -58,6 +58,8 @@ pub fn run() {
             commands::read_picture,
             commands::recrop_picture,
             commands::read_picture_original,
+            commands::data_folder,
+            commands::open_data_folder,
             commands::upload_picture,
             commands::list_orb_pictures,
             commands::delete_orb_picture,

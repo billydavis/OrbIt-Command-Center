@@ -2648,17 +2648,16 @@ button.destructive:focus-visible {
   align-self: flex-start;
 }
 
-/* The picture cropper (PictureCropper.tsx): a dialog over the app, since a
-   crop is saved or thrown away as a whole. The original under a round
-   window the orb's shape; what's outside the window is dimmed. */
-.cropper-scrim {
+/* A dialog over the app (the picture cropper, About), for something done or
+   read as a whole and then closed. */
+.dialog-scrim {
   position: fixed;
   inset: 0;
   z-index: 30;
   background-color: oklch(5% 0.01 var(--hue-neutral) / 45%);
 }
 
-.cropper {
+.dialog {
   position: fixed;
   top: 50%;
   left: 50%;
@@ -2679,9 +2678,12 @@ button.destructive:focus-visible {
   box-shadow: 0 12px 32px var(--color-shadow);
 }
 
-.cropper .profiles-drawer-header {
+.dialog .profiles-drawer-header {
   margin-bottom: 0;
 }
+
+/* The picture cropper (PictureCropper.tsx): the original under a round
+   window the orb's shape; what's outside the window is dimmed. */
 
 .cropper-stage {
   position: relative;
@@ -2738,5 +2740,91 @@ button.destructive:focus-visible {
 }
 
 .cropper-actions {
+  justify-content: flex-end;
+}
+
+/* About (AboutDialog.tsx). */
+.about {
+  width: min(480px, 100vw - 2rem);
+}
+
+.about-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.about-icon {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+}
+
+.about-head h2 {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  margin: 0;
+}
+
+.about-version {
+  margin: 0.2rem 0 0;
+  font-size: var(--text-sm);
+}
+
+.about-blurb {
+  margin: 0;
+}
+
+.about-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-divider);
+}
+
+.about-section h3 {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.about-line,
+.about-links {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.about-links {
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.about a {
+  color: var(--color-signal);
+}
+
+.about-folder {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.about-path {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.about-actions {
   justify-content: flex-end;
 }

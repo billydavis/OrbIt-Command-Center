@@ -280,6 +280,25 @@ pub async fn recrop_picture(app: AppHandle, hash: String, crop: prepare::Crop) -
     .map_err(|e| PictureError::Io(e.to_string()))?
 }
 
+/// Where the app keeps its data (pictures and their originals, profiles,
+/// clock faces), for the About page.
+#[tauri::command]
+pub fn data_folder(app: AppHandle) -> Result<String, String> {
+    use tauri::Manager;
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+/// Opens the app's data folder in the file manager.
+#[tauri::command]
+pub fn open_data_folder(app: AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+    use tauri_plugin_opener::OpenerExt;
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+}
+
 /// The file a library picture was made from, raw, for the cropper.
 #[tauri::command]
 pub fn read_picture_original(app: AppHandle, hash: String) -> Result<tauri::ipc::Response, PictureError> {

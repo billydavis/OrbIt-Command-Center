@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import appIcon from "../../assets/app-icon.png";
 import { AppearanceSettings } from "../theme/AppearanceSettings";
+import { AboutDialog } from "./AboutDialog";
 
 interface SettingsMenuProps {
   /** Refresh and Disconnect are only offered while a device is connected. */
@@ -12,12 +14,14 @@ interface SettingsMenuProps {
 
 // Everything that isn't the layout itself, behind the app's own icon at the
 // start of the header (where a Windows title bar keeps its window menu):
-// the two connection actions, and appearance. Appearance opens
+// the two connection actions, appearance, and About. Appearance opens
 // in this same panel rather than a modal — its changes apply instantly, and
-// the point is to watch the app behind it change.
+// the point is to watch the app behind it change. About is read and closed,
+// so it's a dialog.
 export function SettingsMenu({ connected, refreshing, onRefresh, onDisconnect }: SettingsMenuProps) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"menu" | "appearance">("menu");
+  const [aboutOpen, setAboutOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -51,9 +55,7 @@ export function SettingsMenu({ connected, refreshing, onRefresh, onDisconnect }:
   }, [open]);
 
   function toggle() {
-    // With no device there's nothing in the menu but Appearance, so the
-    // icon goes straight to it.
-    setView(connected ? "menu" : "appearance");
+    setView("menu");
     setOpen((o) => !o);
   }
 
@@ -74,44 +76,58 @@ export function SettingsMenu({ connected, refreshing, onRefresh, onDisconnect }:
 
       {open && view === "menu" && (
         <div className="settings-menu-panel" role="menu" aria-label="Settings">
-          <button
-            type="button"
-            role="menuitem"
-            disabled={refreshing}
-            onClick={() => {
-              setOpen(false);
-              onRefresh();
-            }}
-          >
-            {refreshing ? "Refreshing…" : "Refresh from orb"}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onDisconnect();
-            }}
-          >
-            Disconnect
-          </button>
-          <hr className="settings-menu-divider" />
+          {connected && (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={refreshing}
+                onClick={() => {
+                  setOpen(false);
+                  onRefresh();
+                }}
+              >
+                {refreshing ? "Refreshing…" : "Refresh from orb"}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  onDisconnect();
+                }}
+              >
+                Disconnect
+              </button>
+              <hr className="settings-menu-divider" />
+            </>
+          )}
           <button type="button" role="menuitem" onClick={() => setView("appearance")}>
             Appearance…
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              setAboutOpen(true);
+            }}
+          >
+            About…
           </button>
         </div>
       )}
 
       {open && view === "appearance" && (
         <div className="settings-menu-panel theme-control-panel" role="dialog" aria-label="Appearance">
-          {connected && (
-            <button type="button" className="settings-menu-back" onClick={() => setView("menu")}>
-              ‹ Settings
-            </button>
-          )}
+          <button type="button" className="settings-menu-back" onClick={() => setView("menu")}>
+            ‹ Settings
+          </button>
           <AppearanceSettings />
         </div>
       )}
+
+      {aboutOpen && createPortal(<AboutDialog onClose={() => setAboutOpen(false)} />, document.body)}
     </div>
   );
 }

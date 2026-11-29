@@ -173,8 +173,8 @@ function Cropper({ picture, isNew, onClose }: { picture: LibraryPicture; isNew: 
 
   return (
     <>
-      <div className="cropper-scrim" onClick={() => void cancel()} aria-hidden="true" />
-      <div className="cropper" role="dialog" aria-modal="true" aria-label={`Crop ${picture.name}`} onKeyDown={onKeyDown}>
+      <div className="dialog-scrim" onClick={() => void cancel()} aria-hidden="true" />
+      <div className="dialog" role="dialog" aria-modal="true" aria-label={`Crop ${picture.name}`} onKeyDown={onKeyDown}>
         <div className="profiles-drawer-header">
           <h2>Crop {picture.name}</h2>
           <button type="button" className="profiles-drawer-close" aria-label="Cancel" disabled={saving} onClick={() => void cancel()}>

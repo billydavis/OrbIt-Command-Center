@@ -220,6 +220,8 @@ export interface SystemInfo {
   freeHeap: number;
   minFreeHeap: number;
   firmwareBuilt: string;
+  /** The git commit it was built from, "+dirty" with uncommitted changes; Orbit Station only. */
+  firmwareCommit: string | null;
   /** The widget on screen now, e.g. "OrbIt"; null on firmware that doesn't say here. */
   widget: string | null;
   /**
