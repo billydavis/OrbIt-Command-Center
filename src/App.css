@@ -1554,7 +1554,6 @@ button.destructive:focus-visible {
 }
 
 .drawing-hit {
-  fill: transparent;
   cursor: move;
 }
 
@@ -2986,4 +2985,10 @@ button.destructive:focus-visible {
 
 .custom-advanced-toggle {
   align-self: flex-start;
+}
+
+.drawing-source textarea {
+  font-size: var(--text-xs);
+  white-space: pre;
+  overflow-x: auto;
 }

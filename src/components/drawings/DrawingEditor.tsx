@@ -3,16 +3,27 @@ import {
   DRAWING_COLORS,
   MAX_SHAPES,
   SCREEN_SIZE,
+  angleAt,
+  arcPath,
+  arcPoint,
   cssColor,
   describeShape,
   drawingParams,
+  drawingSource,
+  fromClockDegrees,
+  hasUneditableParts,
   moveShape,
   newShape,
+  parseDrawingSource,
+  sameDrawing,
   shapeBounds,
   textAnchoring,
+  toClockDegrees,
+  type ArcShape,
   type Drawing,
   type DrawingColor,
   type Shape,
+  type ShapeType,
   type TextShape,
 } from "../../lib/drawing";
 import { describeProfileError } from "../../lib/types";
@@ -63,21 +74,100 @@ const FONTS: { font: number; label: string; digitsOnly?: boolean }[] = [
   { font: 8, label: "Big digits", digitsOnly: true },
 ];
 
-const TOOLS: { type: "text" | "rectangle" | "circle"; label: string; icon: string }[] = [
+const TOOLS: { type: ShapeType; label: string; icon: string }[] = [
   { type: "text", label: "Text", icon: "M5 6h14M12 6v13" },
   { type: "rectangle", label: "Rectangle", icon: "M4 6h16v12H4z" },
   { type: "circle", label: "Circle", icon: "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16" },
+  { type: "line", label: "Line", icon: "M5 19L19 5" },
+  { type: "triangle", label: "Triangle", icon: "M12 4l8 15H4z" },
+  { type: "arc", label: "Arc", icon: "M5 16a8 8 0 1 1 14 0" },
 ];
 
 type Drag = {
   /** Counts drags, so each one is a single step to undo. */
   id: number;
   index: number;
-  mode: "move" | "resize";
+  /** Moving the whole shape, or dragging one of its handles (by the handle's id). */
+  handle: string | null;
   startX: number;
   startY: number;
   original: Shape;
 };
+
+interface Handle {
+  id: string;
+  x: number;
+  y: number;
+  cursor: string;
+  label: string;
+}
+
+/** The points of a shape that can be dragged to change it, apart from moving it. */
+function handlesFor(shape: Shape): Handle[] {
+  switch (shape.type) {
+    case "rectangle":
+      return [{ id: "corner", x: shape.x + shape.width, y: shape.y + shape.height, cursor: "nwse-resize", label: "Size" }];
+    case "circle":
+      return [{ id: "radius", x: shape.x + shape.radius, y: shape.y, cursor: "ew-resize", label: "Radius" }];
+    case "line":
+      return [
+        { id: "p1", x: shape.x, y: shape.y, cursor: "crosshair", label: "Start" },
+        { id: "p2", x: shape.x2, y: shape.y2, cursor: "crosshair", label: "End" },
+      ];
+    case "triangle":
+      return [
+        { id: "p1", x: shape.x, y: shape.y, cursor: "crosshair", label: "Corner 1" },
+        { id: "p2", x: shape.x2, y: shape.y2, cursor: "crosshair", label: "Corner 2" },
+        { id: "p3", x: shape.x3, y: shape.y3, cursor: "crosshair", label: "Corner 3" },
+      ];
+    case "arc": {
+      const { x, y, radius, innerRadius } = shape;
+      let end = shape.angleEnd;
+      if (end <= shape.angleStart) end += 360;
+      const mid = (shape.angleStart + end) / 2;
+      const band = (radius + innerRadius) / 2;
+      const at = (r: number, deg: number) => {
+        const [px, py] = arcPoint(x, y, r, deg);
+        return { x: px, y: py };
+      };
+      return [
+        { id: "start", ...at(band, shape.angleStart), cursor: "grab", label: "Start" },
+        { id: "end", ...at(band, end), cursor: "grab", label: "End" },
+        { id: "outer", ...at(radius, mid), cursor: "move", label: "Outer radius" },
+        { id: "inner", ...at(innerRadius, mid), cursor: "move", label: "Inner radius" },
+      ];
+    }
+    default:
+      return [];
+  }
+}
+
+/** The shape as it is with one of its handles dragged to `at` (moved dx, dy from where it started). */
+function dragHandle(o: Shape, handle: string, at: { x: number; y: number }, dx: number, dy: number): Shape {
+  const px = Math.round(at.x);
+  const py = Math.round(at.y);
+  const dist = (cx: number, cy: number) => Math.round(Math.hypot(at.x - cx, at.y - cy));
+  switch (o.type) {
+    case "rectangle":
+      return { ...o, width: Math.max(1, o.width + dx), height: Math.max(1, o.height + dy) };
+    case "circle":
+      return { ...o, radius: Math.max(1, dist(o.x, o.y)) };
+    case "line":
+      return handle === "p1" ? { ...o, x: px, y: py } : { ...o, x2: px, y2: py };
+    case "triangle":
+      return handle === "p1" ? { ...o, x: px, y: py } : handle === "p2" ? { ...o, x2: px, y2: py } : { ...o, x3: px, y3: py };
+    case "arc": {
+      const angle = angleAt(o.x, o.y, at.x, at.y);
+      if (handle === "start") return { ...o, angleStart: angle };
+      if (handle === "end") return { ...o, angleEnd: angle };
+      // The inner edge stays inside the outer one.
+      if (handle === "outer") return { ...o, radius: Math.max(1, o.innerRadius + 1, dist(o.x, o.y)) };
+      return { ...o, innerRadius: Math.min(o.radius - 1, Math.max(0, dist(o.x, o.y))) };
+    }
+    default:
+      return o;
+  }
+}
 
 /** How many steps back undo goes. */
 const UNDO_LIMIT = 100;
@@ -147,6 +237,8 @@ export function DrawingEditor() {
   const { shapes } = drawing;
   const [selected, setSelected] = useState<number | null>(null);
   const [zoom, setZoom] = useState(true);
+  // The panel beside the screen: the tools and fields, or the drawing as JSON.
+  const [view, setView] = useState<"design" | "source">("design");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"delete" | "discard" | null>(null);
@@ -199,10 +291,20 @@ export function DrawingEditor() {
     setShapes(shapes.map((s, i) => (i === index ? shape : s)), key);
   }
 
-  function addShape(type: (typeof TOOLS)[number]["type"]) {
+  function addShape(type: ShapeType) {
     if (shapes.length >= MAX_SHAPES) return;
     setShapes([...shapes, newShape(type)]);
     setSelected(shapes.length);
+  }
+
+  /** Moves a shape one place earlier (drawn under more) or later (over more), keeping it picked. */
+  function reorder(index: number, by: -1 | 1) {
+    const to = index + by;
+    if (to < 0 || to >= shapes.length) return;
+    const next = [...shapes];
+    [next[index], next[to]] = [next[to], next[index]];
+    setShapes(next);
+    setSelected(to);
   }
 
   function removeShape(index: number) {
@@ -219,13 +321,13 @@ export function DrawingEditor() {
     };
   }
 
-  function startDrag(e: PointerEvent, index: number, mode: Drag["mode"]) {
+  function startDrag(e: PointerEvent, index: number, handle: string | null) {
     if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
     svgRef.current?.focus();
     const at = pointerAt(e);
-    drag.current = { id: ++dragCount.current, index, mode, startX: at.x, startY: at.y, original: shapes[index] };
+    drag.current = { id: ++dragCount.current, index, handle, startX: at.x, startY: at.y, original: shapes[index] };
     svgRef.current?.setPointerCapture(e.pointerId);
     setSelected(index);
   }
@@ -238,15 +340,9 @@ export function DrawingEditor() {
     const dy = Math.round(at.y - d.startY);
     const o = d.original;
     const key = `drag-${d.id}`;
-    if (d.mode === "move") {
-      // A click that hasn't moved yet isn't a change to undo.
-      if (dx === 0 && dy === 0 && shapes[d.index] === o) return;
-      setShape(d.index, moveShape(o, dx, dy), key);
-    } else if (o.type === "rectangle") {
-      setShape(d.index, { ...o, width: Math.max(1, o.width + dx), height: Math.max(1, o.height + dy) }, key);
-    } else if (o.type === "circle") {
-      setShape(d.index, { ...o, radius: Math.max(1, Math.round(Math.hypot(at.x - o.x, at.y - o.y))) }, key);
-    }
+    // A click that hasn't moved yet isn't a change to undo.
+    if (dx === 0 && dy === 0 && shapes[d.index] === o) return;
+    setShape(d.index, d.handle === null ? moveShape(o, dx, dy) : dragHandle(o, d.handle, at, dx, dy), key);
   }
 
   function endDrag(e: PointerEvent) {
@@ -315,12 +411,7 @@ export function DrawingEditor() {
 
   const half = SCREEN_SIZE / 2;
   const box = current ? shapeBounds(current) : null;
-  const handle =
-    current?.type === "rectangle"
-      ? { x: current.x + current.width, y: current.y + current.height, cursor: "nwse-resize" }
-      : current?.type === "circle"
-        ? { x: current.x + current.radius, y: current.y, cursor: "ew-resize" }
-        : null;
+  const handles = current ? handlesFor(current) : [];
 
   return (
     <section ref={sectionRef} className="clock-face-builder" aria-labelledby="drawing-editor-title">
@@ -366,21 +457,9 @@ export function DrawingEditor() {
 
               {/* What picks a shape up: a box round each, later ones on top,
                   as they're drawn. */}
-              {shapes.map((shape, i) => {
-                const b = shapeBounds(shape);
-                const pad = 3 * px;
-                return (
-                  <rect
-                    key={i}
-                    className="drawing-hit"
-                    x={b.x - pad}
-                    y={b.y - pad}
-                    width={b.width + pad * 2}
-                    height={b.height + pad * 2}
-                    onPointerDown={(e) => startDrag(e, i, "move")}
-                  />
-                );
-              })}
+              {shapes.map((shape, i) => (
+                <HitShape key={i} shape={shape} px={px} onPointerDown={(e) => startDrag(e, i, null)} />
+              ))}
 
               {box && (
                 <rect
@@ -393,17 +472,21 @@ export function DrawingEditor() {
                   strokeDasharray={`${4 * px} ${3 * px}`}
                 />
               )}
-              {handle && selected !== null && (
-                <circle
-                  className="drawing-handle"
-                  cx={handle.x}
-                  cy={handle.y}
-                  r={5 * px}
-                  strokeWidth={1.5 * px}
-                  style={{ cursor: handle.cursor }}
-                  onPointerDown={(e) => startDrag(e, selected, "resize")}
-                />
-              )}
+              {selected !== null &&
+                handles.map((h) => (
+                  <circle
+                    key={h.id}
+                    className="drawing-handle"
+                    cx={h.x}
+                    cy={h.y}
+                    r={5 * px}
+                    strokeWidth={1.5 * px}
+                    style={{ cursor: h.cursor }}
+                    onPointerDown={(e) => startDrag(e, selected, h.id)}
+                  >
+                    <title>{h.label}</title>
+                  </circle>
+                ))}
             </svg>
           </div>
           <div className="button-row">
@@ -433,6 +516,20 @@ export function DrawingEditor() {
               onChange={(e) => editEditor({ name: e.target.value })}
             />
           </label>
+
+          <div className="clock-face-chips" role="radiogroup" aria-label="Edit with">
+            <button type="button" role="radio" aria-checked={view === "design"} onClick={() => setView("design")}>
+              Design
+            </button>
+            <button type="button" role="radio" aria-checked={view === "source"} onClick={() => setView("source")}>
+              Source
+            </button>
+          </div>
+
+          {view === "source" ? (
+            <SourcePanel drawing={drawing} onChange={(d) => history.commit(d, "source")} />
+          ) : (
+            <>
 
           <div className="field">
             <span>Add</span>
@@ -482,6 +579,30 @@ export function DrawingEditor() {
                     <button
                       type="button"
                       className="icon-button"
+                      aria-label={`Move ${describeShape(shape)} up the list: drawn earlier, under more`}
+                      title="Move up (drawn earlier, under more)"
+                      disabled={i === 0}
+                      onClick={() => reorder(i, -1)}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 19V5M6 11l6-6 6 6" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Move ${describeShape(shape)} down the list: drawn later, over more`}
+                      title="Move down (drawn later, over more)"
+                      disabled={i === shapes.length - 1}
+                      onClick={() => reorder(i, 1)}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 5v14M6 13l6 6 6-6" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button"
                       aria-label={`Remove ${describeShape(shape)}`}
                       title="Remove"
                       onClick={() => removeShape(i)}
@@ -498,6 +619,8 @@ export function DrawingEditor() {
 
           {current && selected !== null && (
             <ShapeFields key={selected} shape={current} onChange={(shape) => setShape(selected, shape, `field-${selected}`)} />
+          )}
+            </>
           )}
 
           {error && <p className="field-error">{error}</p>}
@@ -618,10 +741,13 @@ const V_ALIGN = [
 
 /** The picked shape's settings, exactly. */
 function ShapeFields({ shape, onChange }: { shape: Shape; onChange: (shape: Shape) => void }) {
+  // What x, y is for each shape.
+  const at =
+    shape.type === "line" ? "Start " : shape.type === "triangle" ? "Corner 1 " : shape.type === "circle" || shape.type === "arc" ? "Centre " : "";
   const position = (
     <div className="drawing-number-row">
-      <NumberField label="X" value={shape.x} onChange={(x) => onChange({ ...shape, x })} />
-      <NumberField label="Y" value={shape.y} onChange={(y) => onChange({ ...shape, y })} />
+      <NumberField label={`${at}X`} value={shape.x} onChange={(x) => onChange({ ...shape, x })} />
+      <NumberField label={`${at}Y`} value={shape.y} onChange={(y) => onChange({ ...shape, y })} />
     </div>
   );
   const filled = (s: Extract<Shape, { filled?: boolean }>) => (
@@ -653,9 +779,26 @@ function ShapeFields({ shape, onChange }: { shape: Shape; onChange: (shape: Shap
           {filled(shape)}
         </>
       )}
-      {(shape.type === "line" || shape.type === "triangle" || shape.type === "arc") && (
-        <p className="field-hint">Drag it to move it. Its other settings come with the {shape.type} tool, not built yet.</p>
+      {shape.type === "line" && (
+        <div className="drawing-number-row">
+          <NumberField label="End X" value={shape.x2} onChange={(x2) => onChange({ ...shape, x2 })} />
+          <NumberField label="End Y" value={shape.y2} onChange={(y2) => onChange({ ...shape, y2 })} />
+        </div>
       )}
+      {shape.type === "triangle" && (
+        <>
+          <div className="drawing-number-row">
+            <NumberField label="Corner 2 X" value={shape.x2} onChange={(x2) => onChange({ ...shape, x2 })} />
+            <NumberField label="Corner 2 Y" value={shape.y2} onChange={(y2) => onChange({ ...shape, y2 })} />
+          </div>
+          <div className="drawing-number-row">
+            <NumberField label="Corner 3 X" value={shape.x3} onChange={(x3) => onChange({ ...shape, x3 })} />
+            <NumberField label="Corner 3 Y" value={shape.y3} onChange={(y3) => onChange({ ...shape, y3 })} />
+          </div>
+          {filled(shape)}
+        </>
+      )}
+      {shape.type === "arc" && <ArcFields shape={shape} onChange={onChange} />}
       <ColorSwatches label="Colour" value={shape.color} onChange={(color) => onChange({ ...shape, color })} />
     </div>
   );
@@ -688,4 +831,167 @@ function TextFields({ shape, onChange }: { shape: TextShape; onChange: (shape: S
       <p className="field-hint">X and Y are where that side of the text sits.</p>
     </>
   );
+}
+
+/** An arc's ring or slice, with its angles shown like a clock's: 0° at 12 o'clock, clockwise. */
+function ArcFields({ shape, onChange }: { shape: ArcShape; onChange: (shape: Shape) => void }) {
+  return (
+    <>
+      <div className="drawing-number-row">
+        <NumberField
+          label="Radius"
+          value={shape.radius}
+          min={1}
+          onChange={(radius) => onChange({ ...shape, radius: Math.max(1, radius), innerRadius: Math.min(shape.innerRadius, Math.max(0, radius - 1)) })}
+        />
+        <NumberField
+          label="Inner radius"
+          value={shape.innerRadius}
+          min={0}
+          max={shape.radius - 1}
+          onChange={(innerRadius) => onChange({ ...shape, innerRadius: Math.min(shape.radius - 1, Math.max(0, innerRadius)) })}
+        />
+      </div>
+      <div className="drawing-number-row">
+        <NumberField
+          label="From (°)"
+          value={toClockDegrees(shape.angleStart)}
+          onChange={(deg) => onChange({ ...shape, angleStart: fromClockDegrees(deg) })}
+        />
+        <NumberField
+          label="To (°)"
+          value={toClockDegrees(shape.angleEnd)}
+          onChange={(deg) => onChange({ ...shape, angleEnd: fromClockDegrees(deg) })}
+        />
+      </div>
+      <p className="field-hint">
+        0° is 12 o'clock, going clockwise: 90° is 3 o'clock. An inner radius of 0 makes a slice. Drag the handles on the screen to
+        change the ends and the edges.
+      </p>
+    </>
+  );
+}
+
+/**
+ * The drawing as JSON, as it's sent to the orb: type or paste one in and
+ * it draws as you go. A whole screen copied from GET /screens works too.
+ * While what's typed isn't valid it says why and the screen keeps the last
+ * good drawing; anything the editor doesn't draw is pointed out, since
+ * saving won't keep it.
+ */
+function SourcePanel({ drawing, onChange }: { drawing: Drawing; onChange: (d: Drawing) => void }) {
+  const [text, setText] = useState(() => drawingSource(drawing));
+  const [error, setError] = useState<string | null>(null);
+  const [dropped, setDropped] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  // Changed from outside (an undo, say): show it, unless it's what's typed.
+  useEffect(() => {
+    try {
+      if (sameDrawing(parseDrawingSource(text).drawing, drawing)) return;
+    } catch {
+      // What's typed doesn't parse; the drawing changed some other way.
+    }
+    setText(drawingSource(drawing));
+    setError(null);
+    setDropped(false);
+    // Only when the drawing changes, not on every keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawing]);
+
+  function handleChange(value: string) {
+    setText(value);
+    try {
+      const { drawing: next, params } = parseDrawingSource(value);
+      setError(null);
+      setDropped(hasUneditableParts(params) || next.shapes.length > MAX_SHAPES);
+      const kept = next.shapes.length > MAX_SHAPES ? { ...next, shapes: next.shapes.slice(0, MAX_SHAPES) } : next;
+      if (!sameDrawing(kept, drawing)) onChange(kept);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(drawingSource(drawing));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Nothing to report: the text is right there to select.
+    }
+  }
+
+  return (
+    <div className="field drawing-source">
+      <label htmlFor="drawing-source-text">The drawing as JSON, as it's sent to the orb</label>
+      <textarea
+        id="drawing-source-text"
+        className="json-editor"
+        rows={18}
+        value={text}
+        spellCheck={false}
+        onChange={(e) => handleChange(e.currentTarget.value)}
+      />
+      {error ? (
+        <p className="field-error">{error} The screen shows the last drawing that worked.</p>
+      ) : dropped ? (
+        <p className="field-hint">
+          Some of this isn't something the editor draws (plain text, a label, an image, or past {MAX_SHAPES} shapes), so saving
+          won't keep it. For that, use the screen's own JSON under Advanced.
+        </p>
+      ) : (
+        <p className="field-hint">
+          One shape a line: {`{ "type": "circle", "x": 120, "y": 120, "radius": 40, "color": "cyan", "filled": 1 }`}. Arc angles here
+          are the orb's own, 0 at 6 o'clock.
+        </p>
+      )}
+      <div className="button-row">
+        <button type="button" onClick={() => void handleCopy()}>
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * What picks a shape up on the screen: the shape itself, not the box round
+ * it, so an outline or a ring doesn't grab clicks meant for what's inside
+ * it. Thin lines and outlines get a few pixels either side to aim at; text
+ * is picked by its box. Never drawn, only hit.
+ */
+function HitShape({ shape, px, onPointerDown }: { shape: Shape; px: number; onPointerDown: (e: PointerEvent) => void }) {
+  const edge = {
+    fill: "none",
+    stroke: "transparent",
+    strokeWidth: 8 * px,
+    pointerEvents: "stroke" as const,
+    className: "drawing-hit",
+    onPointerDown,
+  };
+  const area = { fill: "transparent", pointerEvents: "all" as const, className: "drawing-hit", onPointerDown };
+  switch (shape.type) {
+    case "text": {
+      const b = shapeBounds(shape);
+      return <rect x={b.x - 3 * px} y={b.y - 3 * px} width={b.width + 6 * px} height={b.height + 6 * px} {...area} />;
+    }
+    case "line":
+      return <line x1={shape.x} y1={shape.y} x2={shape.x2} y2={shape.y2} {...edge} />;
+    case "rectangle": {
+      const b = shapeBounds(shape);
+      return <rect x={b.x} y={b.y} width={b.width} height={b.height} {...(shape.filled ? area : edge)} />;
+    }
+    case "circle":
+      return <circle cx={shape.x} cy={shape.y} r={Math.max(0, shape.radius)} {...(shape.filled ? area : edge)} />;
+    case "triangle":
+      return (
+        <polygon
+          points={`${shape.x},${shape.y} ${shape.x2},${shape.y2} ${shape.x3},${shape.y3}`}
+          {...(shape.filled ? area : edge)}
+        />
+      );
+    case "arc":
+      return <path d={arcPath(shape)} fillRule="evenodd" {...area} />;
+  }
 }

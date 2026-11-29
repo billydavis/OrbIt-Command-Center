@@ -274,7 +274,7 @@ export function textAnchoring(alignment: string | undefined): { anchor: "start" 
 }
 
 /** A point at `deg` on a circle, in the board's arc angles (clockwise from 6 o'clock). */
-function arcPoint(cx: number, cy: number, r: number, deg: number): [number, number] {
+export function arcPoint(cx: number, cy: number, r: number, deg: number): [number, number] {
   const a = (deg * Math.PI) / 180;
   return [cx - r * Math.sin(a), cy + r * Math.cos(a)];
 }
@@ -369,8 +369,24 @@ export function moveShape<T extends Shape>(shape: T, dx: number, dy: number): T 
   return moved;
 }
 
+/**
+ * The board's arc angle (clockwise from 6 o'clock) of a point seen from a
+ * centre, a whole number of degrees from 0 to 359.
+ */
+export function angleAt(cx: number, cy: number, x: number, y: number): number {
+  const deg = Math.round((Math.atan2(-(x - cx), y - cy) * 180) / Math.PI);
+  return ((deg % 360) + 360) % 360;
+}
+
+/**
+ * The editor shows arc angles like a clock, 0 at 12 o'clock and clockwise;
+ * the boards count from 6 o'clock. Converting is half a turn either way.
+ */
+export const toClockDegrees = (board: number): number => (((board + 180) % 360) + 360) % 360;
+export const fromClockDegrees = (clock: number): number => (((clock + 180) % 360) + 360) % 360;
+
 /** What each tool adds, in the middle of the screen. */
-export function newShape(type: "text" | "rectangle" | "circle"): Shape {
+export function newShape(type: ShapeType): Shape {
   switch (type) {
     case "text":
       return { type: "text", x: 120, y: 120, text: "Hello", font: 2, size: 2, alignment: "mc", color: "white" };
@@ -378,6 +394,22 @@ export function newShape(type: "text" | "rectangle" | "circle"): Shape {
       return { type: "rectangle", x: 80, y: 90, width: 80, height: 60, filled: true, color: "cyan" };
     case "circle":
       return { type: "circle", x: 120, y: 120, radius: 40, filled: false, color: "orange" };
+    case "line":
+      return { type: "line", x: 70, y: 150, x2: 170, y2: 90, color: "yellow" };
+    case "triangle":
+      return { type: "triangle", x: 120, y: 75, x2: 165, y2: 155, x3: 75, y3: 155, filled: true, color: "magenta" };
+    case "arc":
+      // From 12 o'clock round to 4 o'clock, as a thick ring.
+      return {
+        type: "arc",
+        x: 120,
+        y: 120,
+        radius: 90,
+        innerRadius: 75,
+        angleStart: fromClockDegrees(0),
+        angleEnd: fromClockDegrees(120),
+        color: "green",
+      };
   }
 }
 
@@ -395,7 +427,7 @@ export function describeShape(shape: Shape): string {
     case "triangle":
       return "Triangle";
     case "arc":
-      return "Arc";
+      return shape.innerRadius > 0 ? `Arc r${shape.radius}` : `Slice r${shape.radius}`;
   }
 }
 
@@ -425,4 +457,34 @@ export function hasUneditableParts(params: Record<string, unknown>): boolean {
   if (typeof params.data === "string" && params.data !== "") return true;
   if (typeof params.label === "string" && params.label !== "") return true;
   return Array.isArray(params.data) && params.data.length !== readDrawing(params).shapes.length;
+}
+
+/**
+ * A drawing typed or pasted as JSON: the custom control's params, or a
+ * whole screen (`{ "control": "custom", "params": {...} }`) as GET /screens
+ * reports one. Throws with a message for anything else.
+ */
+export function parseDrawingSource(text: string): { drawing: Drawing; params: Record<string, unknown> } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (err) {
+    throw new Error(`Not valid JSON: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (isRecord(parsed) && isRecord(parsed.params) && typeof parsed.control === "string") {
+    if (parsed.control !== "custom") throw new Error(`That's a ${parsed.control} screen, not a custom one.`);
+    parsed = parsed.params;
+  }
+  if (!isRecord(parsed)) throw new Error('Expected an object, like { "background": "black", "data": [ ... ] }.');
+  if (parsed.data !== undefined && !Array.isArray(parsed.data) && typeof parsed.data !== "string") {
+    throw new Error('"data" should be a list of shapes.');
+  }
+  return { drawing: readDrawing(parsed), params: parsed };
+}
+
+/** A drawing as the editor's Source shows it: the params, two-space indented, one shape a line. */
+export function drawingSource(drawing: Drawing): string {
+  const params = drawingParams(drawing);
+  const shapes = (params.data as Raw[]).map((shape) => `    ${JSON.stringify(shape)}`);
+  return `{\n  "background": ${JSON.stringify(params.background)},\n  "data": [${shapes.length ? `\n${shapes.join(",\n")}\n  ` : ""}]\n}`;
 }
