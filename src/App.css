@@ -2957,3 +2957,33 @@ button.destructive:focus-visible {
 .about-actions {
   justify-content: flex-end;
 }
+
+/* A Custom screen's settings: its drawing beside what can be done with it. */
+.custom-drawing-current {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.custom-drawing-thumb {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--color-divider);
+}
+
+.custom-drawing-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.custom-drawing-actions .field-hint {
+  margin: 0;
+}
+
+.custom-advanced-toggle {
+  align-self: flex-start;
+}

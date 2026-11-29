@@ -83,6 +83,7 @@ each only to a board that reports it.
 | Clock faces | A builder for `analogClock` faces (dial, numerals, hands, colours, a photo behind) on Orbit Station, saved in the app (`clock-faces.json`) and uploaded to the screen that uses one on Apply |
 | Pictures | A picture library in the rail: drop photos or GIFs (JPEG, PNG, GIF, WebP, BMP) and each is made into the 240x240 file the board takes, a GIF kept animated and thinned to fit in 1 MB. A Pictures screen shows one or a slideshow. Apply asks the orb which it already holds and sends only the rest, and the picture form warns when they won't fit in the orb's room |
 | Cropper | Adding one picture opens it, as does **Crop…** in a picture's details: drag and zoom the original under a round window the screen's shape, zoomed out as far as the whole picture with black around it. The original is kept, so a picture can be cropped again without losing quality; the re-cropped one replaces the old everywhere, saved profiles included |
+| Drawings | An editor for `custom` screens: text, rectangles and circles on the round screen, dragged into place or set exactly, in the colours and fonts the board has, with undo. Saved in the app (`drawings.json`); a Custom screen gets a copy of the one picked, sent on Apply, and its raw JSON stays under Advanced |
 | About | From the app menu: the version and the build's git commit and date, the connected orb's firmware and commit, links to both repos, the licence, the data folder, and **Copy details** for a bug report |
 | Reconnect handling | Any failed request that means the device dropped off the network (not just a rejected one) drops the app back to the connect screen instead of silently going stale |
 
@@ -101,8 +102,9 @@ of truth.
 - `src-tauri/src/feeds/` — the feed table (`registry.rs`), the local ingest
   endpoint (`server.rs`), screen-to-feed bindings (`bindings.rs`), and the
   loop that pushes bound screens their values (`pusher.rs`)
-- `src-tauri/src/persistence/` — local profile and clock face storage
-  (`profiles.rs`, `clock_faces.rs`), atomic JSON read/write (`store.rs`)
+- `src-tauri/src/persistence/` — local profile, clock face and drawing
+  storage (`profiles.rs`, `clock_faces.rs`, `drawings.rs`), atomic JSON
+  read/write (`store.rs`)
 - `src-tauri/src/pictures/` — making the board's picture file from any
   picture and crop (`prepare.rs`), and the library with the originals it was
   made from (`library.rs`)
@@ -119,6 +121,8 @@ of truth.
   `picturesStore` (the library and the cropper)
 - `src/components/feeds/` — the Feeds drawer
 - `src/components/clockfaces/` — the clock face builder and list
+- `src/components/drawings/` — the drawing editor, its list, and the view
+  that draws one (`src/lib/drawing.ts` is the shapes as the board takes them)
 - `src/components/pictures/` — the rail's picture library, its thumbnails,
   adding files, and the cropper
 - `src/components/settings/` — the app menu (`SettingsMenu.tsx`) and About
@@ -137,8 +141,7 @@ Not in v1, in roughly the order they'd get picked up:
 
 - Multiple saved devices
 - Scheduling/automation for switching profiles
-- A visual drawing-primitive editor for the `custom` control (v1 edits its
-  params as raw JSON)
+- The drawing editor's line, triangle and arc tools, and reordering shapes
 - MCP hooks so an AI assistant can drive screen content directly
 
 ## License

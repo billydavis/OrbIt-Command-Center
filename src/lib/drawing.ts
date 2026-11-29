@@ -398,3 +398,31 @@ export function describeShape(shape: Shape): string {
       return "Arc";
   }
 }
+
+/** JSON with every object's keys sorted, so the same drawing compares equal however it was written. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_, v) =>
+    isRecord(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v,
+  );
+}
+
+/**
+ * Whether two drawings draw the same, compared as the editor would send
+ * them: a screen's params read back from the orb (keys in another order,
+ * `filled: true` where the editor sends 1) still match the saved drawing
+ * they were copied from.
+ */
+export function sameDrawing(a: Drawing, b: Drawing): boolean {
+  return canonical(drawingParams(a)) === canonical(drawingParams(b));
+}
+
+/**
+ * Whether a screen's params hold something the editor can't show, and
+ * would drop on saving: plain-string text, a label, or shapes it doesn't
+ * know (such as `image`).
+ */
+export function hasUneditableParts(params: Record<string, unknown>): boolean {
+  if (typeof params.data === "string" && params.data !== "") return true;
+  if (typeof params.label === "string" && params.label !== "") return true;
+  return Array.isArray(params.data) && params.data.length !== readDrawing(params).shapes.length;
+}

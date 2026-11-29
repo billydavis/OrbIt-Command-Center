@@ -15,6 +15,8 @@ export interface DrawingEditor {
   id: string | null;
   name: string;
   drawing: Drawing;
+  /** The screen the editor was opened from, which gets the drawing once it's saved. */
+  forScreen: number | null;
 }
 
 interface DrawingsState {
@@ -27,9 +29,13 @@ interface DrawingsState {
   remove: (id: string) => Promise<void>;
 
   editor: DrawingEditor | null;
-  /** Opens the editor on a saved drawing, or on a blank one. */
-  openEditor: (id: string | null) => void;
-  editEditor: (change: Partial<Omit<DrawingEditor, "id">>) => void;
+  /**
+   * Opens the editor on a saved drawing, or on a blank one. Opened from a
+   * screen's settings, it starts from that screen's own drawing (if it has
+   * one) and saving puts the result on the screen.
+   */
+  openEditor: (id: string | null, from?: { screen: number; drawing?: Drawing }) => void;
+  editEditor: (change: Partial<Omit<DrawingEditor, "id" | "forScreen">>) => void;
   closeEditor: () => void;
 }
 
@@ -69,12 +75,13 @@ export const useDrawingsStore = create<DrawingsState>((set, get) => ({
 
   editor: null,
 
-  openEditor: (id) => {
+  openEditor: (id, from) => {
     const saved = id ? get().drawings.find((d) => d.id === id) : undefined;
+    const forScreen = from?.screen ?? null;
     set({
       editor: saved
-        ? { id: saved.id, name: saved.name, drawing: saved.drawing }
-        : { id: null, name: "", drawing: { ...EMPTY_DRAWING, shapes: [] } },
+        ? { id: saved.id, name: saved.name, drawing: from?.drawing ?? saved.drawing, forScreen }
+        : { id: null, name: "", drawing: from?.drawing ?? { ...EMPTY_DRAWING, shapes: [] }, forScreen },
     });
   },
 

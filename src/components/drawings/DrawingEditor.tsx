@@ -17,6 +17,7 @@ import {
 } from "../../lib/drawing";
 import { describeProfileError } from "../../lib/types";
 import { useDrawingsStore } from "../../stores/drawingsStore";
+import { useLayoutDraftStore } from "../../stores/layoutDraftStore";
 import { ShapeView } from "./DrawingView";
 
 // The drawing editor, for Custom screens. It takes the place of the screen
@@ -137,6 +138,10 @@ export function DrawingEditor() {
   const update = useDrawingsStore((s) => s.update);
   const remove = useDrawingsStore((s) => s.remove);
   const original = useDrawingsStore((s) => s.drawings.find((d) => d.id === editor.id));
+  const replaceDraftSlot = useLayoutDraftStore((s) => s.replaceDraftSlot);
+  const screenInput = useLayoutDraftStore((s) => (editor.forScreen !== null ? s.draft[editor.forScreen] : undefined));
+  // Opened from a Custom screen's settings: saving puts it on that screen.
+  const forScreen = editor.forScreen !== null && screenInput?.control === "custom" ? editor.forScreen : null;
 
   const { drawing, name } = editor;
   const { shapes } = drawing;
@@ -181,9 +186,10 @@ export function DrawingEditor() {
   // Handles and outlines stay the same size on screen at either zoom.
   const px = SCREEN_SIZE / displaySize;
 
-  const changed = original
-    ? original.name !== name || JSON.stringify(drawingParams(original.drawing)) !== JSON.stringify(drawingParams(drawing))
-    : shapes.length > 0 || name.trim() !== "" || drawing.background !== "black";
+  // Opened from a screen, the start is that screen's drawing; otherwise
+  // it's the saved one, or a blank screen.
+  const [start] = useState(() => JSON.stringify(drawingParams(drawing)));
+  const changed = (original ? original.name !== name : name.trim() !== "") || JSON.stringify(drawingParams(drawing)) !== start;
 
   function setShapes(next: Shape[], key?: string) {
     history.commit({ ...drawing, shapes: next }, key);
@@ -277,8 +283,11 @@ export function DrawingEditor() {
     setError(null);
     try {
       const finalName = name.trim() || "Untitled drawing";
-      if (editor.id && !asNew) await update(editor.id, finalName, drawing);
-      else await save(finalName, drawing);
+      const saved = editor.id && !asNew ? await update(editor.id, finalName, drawing) : await save(finalName, drawing);
+      // The screen gets its own copy, sent on the next Apply.
+      if (forScreen !== null && screenInput) {
+        replaceDraftSlot(forScreen, { ...screenInput, params: drawingParams(saved.drawing) });
+      }
       closeEditor();
     } catch (err) {
       setError(describeProfileError(err));
@@ -316,7 +325,10 @@ export function DrawingEditor() {
   return (
     <section ref={sectionRef} className="clock-face-builder" aria-labelledby="drawing-editor-title">
       <div className="screen-editor-header">
-        <h3 id="drawing-editor-title">{editor.id ? `Edit ${original?.name ?? "drawing"}` : "New drawing"}</h3>
+        <h3 id="drawing-editor-title">
+          {editor.id ? `Edit ${original?.name ?? "drawing"}` : "New drawing"}
+          {forScreen !== null && ` for screen ${forScreen + 1}`}
+        </h3>
         <button type="button" className="screen-editor-discard" onClick={handleClose}>
           {confirm === "discard" ? "Discard changes" : "Close"}
         </button>
@@ -520,10 +532,10 @@ export function DrawingEditor() {
               <button
                 type="button"
                 className="clock-face-save"
-                disabled={busy || (!!editor.id && !changed)}
+                disabled={busy || (!!editor.id && !changed && forScreen === null)}
                 onClick={() => void handleSave()}
               >
-                {busy ? "Saving…" : "Save"}
+                {busy ? "Saving…" : forScreen !== null ? `Save and use on screen ${forScreen + 1}` : "Save"}
               </button>
             </div>
           )}

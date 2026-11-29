@@ -8,6 +8,8 @@ import { useClockFacesStore } from "../../stores/clockFacesStore";
 import { usePicturesStore } from "../../stores/picturesStore";
 import { builtInDrawing, drawingFor } from "../../lib/clockFaceRenderer";
 import { ClockFaceLayer } from "../clockfaces/ClockFaceLayer";
+import { readDrawing } from "../../lib/drawing";
+import { DrawingView } from "../drawings/DrawingView";
 
 interface ScreenPreviewProps {
   control: string;
@@ -304,18 +306,24 @@ function draw(control: string, p: Record<string, unknown>, now: Date, feeds: Fee
     case "claudeUsage":
       return claudeUsage(p, feedValue);
 
-    case "custom":
-      // A plain string is drawn as centered text on the device; anything
-      // else is a list of drawing primitives this doesn't try to render.
-      return typeof p.data === "string" && p.data ? (
-        <text x="50" y="54" fontSize="11" fontWeight="600">
-          {p.data.length > 14 ? `${p.data.slice(0, 13)}…` : p.data}
-        </text>
-      ) : (
+    case "custom": {
+      // A plain string is drawn as centered text on the device; a list of
+      // shapes is drawn as the drawing editor draws it, scaled to fit.
+      if (typeof p.data === "string" && p.data) {
+        return (
+          <text x="50" y="54" fontSize="11" fontWeight="600">
+            {p.data.length > 14 ? `${p.data.slice(0, 13)}…` : p.data}
+          </text>
+        );
+      }
+      const drawing = readDrawing(p);
+      if (drawing.shapes.length > 0) return <DrawingView drawing={drawing} />;
+      return (
         <text x="50" y="57" fontSize="22" fill={DIM} className="mono-num">
           {"{ }"}
         </text>
       );
+    }
 
     default:
       return null;
