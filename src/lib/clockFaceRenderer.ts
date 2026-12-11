@@ -15,10 +15,10 @@ import { rgb565ToHex } from "./rgb565";
 
 // ---- recipes ----
 
-export const DIAL_STYLES = ["classic", "track", "arabic", "roman", "platform", "dots", "none"] as const;
-export const HAND_STYLES = ["line", "baton", "dauphine", "sword", "skeleton"] as const;
+export const DIAL_STYLES = ["classic", "track", "arabic", "roman", "pilot", "sector", "platform", "dots", "none"] as const;
+export const HAND_STYLES = ["line", "baton", "dauphine", "sword", "skeleton", "arm"] as const;
 export const SECOND_STYLES = ["needle", "lollipop", "none"] as const;
-export const BACKGROUND_STYLES = ["solid", "gradient", "nightSky", "photo"] as const;
+export const BACKGROUND_STYLES = ["solid", "gradient", "sunset", "nightSky", "cat", "photo"] as const;
 
 export type DialStyle = (typeof DIAL_STYLES)[number];
 export type HandStyle = (typeof HAND_STYLES)[number];
@@ -62,6 +62,8 @@ export const LABELS: Record<string, string> = {
   track: "Minute track",
   arabic: "Arabic",
   roman: "Roman",
+  pilot: "Pilot",
+  sector: "Sector",
   platform: "Platform",
   dots: "Dots",
   none: "None",
@@ -70,11 +72,14 @@ export const LABELS: Record<string, string> = {
   dauphine: "Dauphine",
   sword: "Sword",
   skeleton: "Skeleton",
+  arm: "Arm",
   needle: "Needle",
   lollipop: "Lollipop",
   solid: "Solid",
   gradient: "Gradient",
+  sunset: "Sunset",
   nightSky: "Night sky",
+  cat: "Cat",
   photo: "Photo",
   minimal: "Minimal",
 };
@@ -158,6 +163,62 @@ export const PRESETS: { name: string; note: string; recipe: ClockFaceRecipe }[] 
     recipe: base({
       dial: "arabic", hands: "sword", background: "nightSky", weekday: true, zone: true,
       colors: { background: "#000000", dial: "#c9ccd1", hands: "#ffffff", second: "#4fd1c5" },
+    }),
+  },
+  {
+    name: "Pilot",
+    note: "Large numerals, a triangle at twelve and white sword hands on black, with the date.",
+    recipe: base({
+      dial: "pilot", hands: "sword", date: true,
+      colors: { background: "#000000", dial: "#ffffff", hands: "#ffffff", second: "#ffffff" },
+    }),
+  },
+  {
+    name: "Sector",
+    note: "A 1930s dial: rings split the minute track from the hours. Copper on cream, navy hands.",
+    recipe: base({
+      dial: "sector", hands: "dauphine",
+      colors: { background: "#f3ead8", dial: "#9a5b34", hands: "#1d2a4a", second: "#d97757" },
+    }),
+  },
+  {
+    name: "Sunset",
+    note: "A dusk sky with white dots and batons, edged so the hands stand out on the bright part.",
+    recipe: base({
+      dial: "dots", background: "sunset", edges: true,
+      colors: { background: "#000000", dial: "#ffffff", hands: "#ffffff", second: "#ffd88a" },
+    }),
+  },
+  {
+    name: "Phosphor",
+    note: "An old green terminal: a glowing minute track, thin hands and the seconds filling the rim.",
+    recipe: base({
+      dial: "track", hands: "line", ring: true,
+      colors: { background: "#000000", dial: "#33ff88", hands: "#33ff88", second: "#b8f2c8" },
+    }),
+  },
+  {
+    name: "Halo",
+    note: "Nothing on the dial but two slim teal hands and a ring round the rim that fills with the seconds.",
+    recipe: base({
+      dial: "none", seconds: "none", ring: true,
+      colors: { background: "#000000", dial: "#6e6a64", hands: "#4fd1c5", second: "#4fd1c5" },
+    }),
+  },
+  {
+    name: "Bauhaus",
+    note: "Plain numerals, thin black hands and a red second hand on cream.",
+    recipe: base({
+      dial: "arabic", hands: "line",
+      colors: { background: "#f3ead8", dial: "#111111", hands: "#111111", second: "#e8423a" },
+    }),
+  },
+  {
+    name: "Alley cat",
+    note: "A cartoon cat whose arms are the hands, white gloves pointing at the time.",
+    recipe: base({
+      dial: "arabic", hands: "arm", seconds: "none", background: "cat",
+      colors: { background: "#f3ead8", dial: "#1d1d1f", hands: "#1d1d1f", second: "#e8423a" },
     }),
   },
   {
@@ -263,6 +324,7 @@ const R = 110;
 const C = 120.5;
 const EDGE = "#0a0a0a";
 const LUME = "#b8f2c8";
+const GLOVE = "#ffffff";
 const PIN = "#111111";
 const ZONE_COLOR = "#d97757";
 const FONT = "Roboto, 'Segoe UI', system-ui, sans-serif";
@@ -287,6 +349,30 @@ function shade(hex: string, k: number): string {
   const f = (v: number) => Math.max(0, Math.min(255, Math.round(k < 1 ? v * k : v + (255 - v) * (k - 1))));
   return `#${[n >> 16, (n >> 8) & 255, n & 255].map((v) => f(v).toString(16).padStart(2, "0")).join("")}`;
 }
+
+/**
+ * A cartoon glove pointing at 12 with its fingertip at `len`: cuff, thumb on
+ * the right and a pointing finger in one outline, and the palm's centre and
+ * radius, which a disc rounds off. Pixels.
+ */
+function glove(len: number): { outline: [number, number][]; palm: [number, number] } {
+  const L = len;
+  return {
+    outline: [
+      [-6, L - 31], [6, L - 31], [7.5, L - 25], [10, L - 19], [11.5, L - 14], [9.5, L - 10.5],
+      [6, L - 12], [3.2, L - 9], [3.2, L - 2.5], [1.8, L - 0.4], [0, L], [-1.8, L - 0.4],
+      [-3.2, L - 2.5], [-3.2, L - 9], [-7.5, L - 12], [-7.5, L - 25],
+    ],
+    palm: [L - 17, 8],
+  };
+}
+
+/** Each point pushed `by` pixels away from (0, `y0`): a rough outline round a shape. */
+const grow = (list: [number, number][], y0: number, by: number): [number, number][] =>
+  list.map(([x, y]) => {
+    const d = Math.hypot(x, y - y0) || 1;
+    return [x + (x / d) * by, y + ((y - y0) / d) * by];
+  });
 
 /** One hand of `style`, `len` pixels long and about `width` wide. At most 4 parts. */
 function handParts(style: HandStyle, len: number, width: number, color: string, edges: boolean): Part[] {
@@ -334,6 +420,22 @@ function handParts(style: HandStyle, len: number, width: number, color: string, 
       out.push({ color: LUME, disc: disc(len - 3, l) });
       break;
     }
+    case "arm": {
+      // A rubber-hose arm with a white cartoon glove: the arm bows gently,
+      // the glove points at the time. Four parts, outlined by its own design.
+      const half = width * 0.28, bow = 3, from = -10, to = len - 29, n = 7;
+      const side = (sign: number): [number, number][] =>
+        Array.from({ length: n }, (_, i) => {
+          const t = i / (n - 1);
+          return [bow * Math.sin(Math.PI * t) + sign * half, from + (to - from) * t] as [number, number];
+        });
+      const g = glove(len);
+      out.push({ color, points: pts([...side(-1), ...side(1).reverse()]), disc: disc(from, half) });
+      out.push({ color: EDGE, points: pts(grow(g.outline, g.palm[0], 1.3)), disc: disc(g.palm[0], g.palm[1] + 1.3) });
+      out.push({ color: GLOVE, points: pts(g.outline), disc: disc(g.palm[0], g.palm[1]) });
+      out.push({ color: EDGE, points: pts(bar(len - 25.6, len - 24.4, 7.5)) }); // the cuff's seam
+      break;
+    }
   }
   return out;
 }
@@ -377,7 +479,7 @@ export function drawingFor(recipe: ClockFaceRecipe): FaceDrawing {
   };
   if (recipe.date) {
     drawing.date = {
-      x: recipe.dial === "arabic" || recipe.dial === "roman" ? 175 : 183,
+      x: recipe.dial === "sector" ? 150 : recipe.dial === "arabic" || recipe.dial === "roman" || recipe.dial === "pilot" ? 175 : 183,
       y: 120, width: 30, height: 22, size: 15,
       color: "#111111", background: "#f5f2ea", border: colors.dial,
     };
@@ -472,6 +574,25 @@ async function paintBackground(c: CanvasRenderingContext2D, d: DialSpec) {
     g.addColorStop(1, col);
     c.fillStyle = g;
     c.fillRect(0, 0, SIZE, SIZE);
+  } else if (d.background === "sunset") {
+    // Dusk from the top down, the sun just under the horizon at the bottom.
+    // Its own colours, like the night sky: the background colour isn't used.
+    const g = c.createLinearGradient(0, 0, 0, SIZE);
+    g.addColorStop(0, "#1c1538");
+    g.addColorStop(0.45, "#6b2f6a");
+    g.addColorStop(0.75, "#d0544a");
+    g.addColorStop(1, "#f4a259");
+    c.fillStyle = g;
+    c.fillRect(0, 0, SIZE, SIZE);
+    const sun = c.createRadialGradient(C, SIZE + 20, 10, C, SIZE + 20, 120);
+    sun.addColorStop(0, "#ffd88acc");
+    sun.addColorStop(1, "#ffd88a00");
+    c.fillStyle = sun;
+    c.fillRect(0, 0, SIZE, SIZE);
+  } else if (d.background === "cat") {
+    c.fillStyle = col;
+    c.fillRect(0, 0, SIZE, SIZE);
+    paintCat(c);
   } else if (d.background === "nightSky") {
     const rnd = seeded(9 * 977);
     c.fillStyle = "#05060d";
@@ -507,6 +628,79 @@ async function paintBackground(c: CanvasRenderingContext2D, d: DialSpec) {
     c.fillStyle = `rgba(0,0,0,${d.dim / 100})`;
     c.fillRect(0, 0, SIZE, SIZE);
   }
+}
+
+/**
+ * The Cat background's character: a black cartoon cat standing in the
+ * middle, its shoulders at the centre so arm hands look like its own. Its
+ * own colours; the background colour shows round it.
+ */
+function paintCat(c: CanvasRenderingContext2D) {
+  const FUR = "#1d1d1f", CREAM = "#f6efe0", PINK = "#e89aa6";
+  const ellipse = (x: number, y: number, rx: number, ry: number, color: string, rot = 0) => {
+    c.beginPath();
+    c.ellipse(x, y, rx, ry, rot, 0, 2 * Math.PI);
+    c.fillStyle = color;
+    c.fill();
+  };
+  const poly = (list: [number, number][], color: string) => {
+    c.beginPath();
+    list.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+  };
+  const stroke = (width: number, color: string, path: (c: CanvasRenderingContext2D) => void) => {
+    c.beginPath();
+    path(c);
+    c.lineWidth = width;
+    c.lineCap = "round";
+    c.strokeStyle = color;
+    c.stroke();
+  };
+  // Tail, legs and body.
+  stroke(5, FUR, (c) => {
+    c.moveTo(136, 154);
+    c.bezierCurveTo(170, 160, 178, 128, 164, 118);
+  });
+  stroke(9, FUR, (c) => {
+    c.moveTo(110, 150);
+    c.lineTo(107, 176);
+    c.moveTo(130, 150);
+    c.lineTo(133, 176);
+  });
+  for (const x of [104, 136]) {
+    ellipse(x, 181, 12.5, 7.5, FUR);
+    ellipse(x, 181, 11, 6, CREAM);
+  }
+  ellipse(120, 138, 21, 26, FUR);
+  ellipse(120, 145, 12, 15, CREAM);
+  // Head: ears, then the face.
+  poly([[98, 76], [93, 46], [116, 64]], FUR);
+  poly([[142, 76], [147, 46], [124, 64]], FUR);
+  poly([[99, 70], [96, 53], [110, 64]], PINK);
+  poly([[141, 70], [144, 53], [130, 64]], PINK);
+  ellipse(120, 88, 27, 24, FUR);
+  ellipse(120, 98, 16, 10, CREAM);
+  ellipse(110, 84, 6, 8, "#ffffff");
+  ellipse(130, 84, 6, 8, "#ffffff");
+  ellipse(111.5, 82, 3, 4.5, FUR);
+  ellipse(131.5, 82, 3, 4.5, FUR);
+  poly([[116, 93], [124, 93], [120, 97.5]], PINK);
+  stroke(1.4, FUR, (c) => {
+    c.moveTo(120, 97.5);
+    c.quadraticCurveTo(116, 103, 112, 100);
+    c.moveTo(120, 97.5);
+    c.quadraticCurveTo(124, 103, 128, 100);
+  });
+  stroke(1, "#8a8580", (c) => {
+    for (const s of [-1, 1]) {
+      c.moveTo(120 + s * 17, 96);
+      c.lineTo(120 + s * 34, 92);
+      c.moveTo(120 + s * 17, 99);
+      c.lineTo(120 + s * 34, 100);
+    }
+  });
 }
 
 function mark(c: CanvasRenderingContext2D, deg: number, r0: number, r1: number, width: number, color: string) {
@@ -573,6 +767,45 @@ function paintMarks(c: CanvasRenderingContext2D, d: DialSpec) {
         label(c, ROMAN[i], x, y + 1, i % 3 ? 15 : 18, col);
       }
       break;
+    case "pilot": {
+      // A pilot's watch: minute track, large numerals, and a triangle with
+      // two dots in place of the 12.
+      for (let i = 0; i < 60; i++) mark(c, i * 6, i % 5 ? 103 : 98, 109, i % 5 ? 1.2 : 2.5, col);
+      for (let i = 1; i < 12; i++) {
+        const [x, y] = at(i * 30, 84);
+        label(c, String(i), x, y + 1, 22, col);
+      }
+      c.beginPath();
+      c.moveTo(C, C - 76);
+      c.lineTo(C - 9, C - 97);
+      c.lineTo(C + 9, C - 97);
+      c.closePath();
+      c.fillStyle = col;
+      c.fill();
+      dot(c, ...at(-9, 104), 2.2, col);
+      dot(c, ...at(9, 104), 2.2, col);
+      break;
+    }
+    case "sector": {
+      // A 1930s sector dial: an outer minute track and an inner circle of
+      // hours, split by thin rings, the hours' band a shade darker.
+      c.beginPath();
+      c.arc(C, C, 94, 0, 2 * Math.PI);
+      c.arc(C, C, 62, 0, 2 * Math.PI, true);
+      c.fillStyle = shade(d.backgroundColor, 0.9);
+      c.fill();
+      for (const r of [109, 94, 62]) ring(c, r, col);
+      for (let i = 0; i < 60; i++) {
+        if (i % 5) mark(c, i * 6, 100, 106, 1, col);
+        else dot(c, ...at(i * 6, 101.5), 2.2, col);
+      }
+      for (let i = 0; i < 12; i++) {
+        const [x, y] = at(i * 30, 78);
+        label(c, String(i || 12), x, y + 1, i % 3 ? 14 : 17, col);
+      }
+      for (let i = 0; i < 48; i++) mark(c, i * 7.5, 56, 62, 0.8, col);
+      break;
+    }
     case "platform":
       for (let i = 0; i < 60; i++) {
         if (i % 5) mark(c, i * 6, 99, 108, 2.5, col);
