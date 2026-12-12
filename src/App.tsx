@@ -22,10 +22,11 @@ import { useApplyLayout } from "./hooks/useApplyLayout";
 import { useApplyTheme } from "./hooks/useApplyTheme";
 import { useClockFaceDrafts } from "./hooks/useClockFaceDrafts";
 import { controlBuilt } from "./lib/capabilities";
-import { getScreens, setShowInTaskbar } from "./lib/tauriCommands";
+import { getScreens, setClaudeUsageCheck, setShowInTaskbar } from "./lib/tauriCommands";
 import { IS_WINDOWS } from "./lib/platform";
 import {
   describeOrbitError,
+  type ClaudeUsageStatus,
   type Feed,
   type OrbitError,
   type ScreenSlot,
@@ -34,6 +35,7 @@ import {
 import { useLayoutDraftStore } from "./stores/layoutDraftStore";
 import { isCurrentConnection, useDeviceStore } from "./stores/deviceStore";
 import { useFeedsStore } from "./stores/feedsStore";
+import { useClaudeUsageStore } from "./stores/claudeUsageStore";
 import { useProfilesStore } from "./stores/profilesStore";
 import { useClockFacesStore } from "./stores/clockFacesStore";
 import { useDrawingLibrary, useDrawingsStore } from "./stores/drawingsStore";
@@ -63,6 +65,24 @@ function App() {
   useEffect(() => {
     void setShowInTaskbar(showInTaskbar);
   }, [showInTaskbar]);
+
+  // The app's own Claude usage checks (src-tauri/src/claude_usage): the
+  // setting is saved here, the checks run in Rust and report back by event.
+  const claudeUsageCheck = useClaudeUsageStore((s) => s.checkEnabled);
+  const refreshClaudeUsageStatus = useClaudeUsageStore((s) => s.refreshStatus);
+  const setClaudeUsageStatus = useClaudeUsageStore((s) => s.setStatus);
+  useEffect(() => {
+    void setClaudeUsageCheck(claudeUsageCheck);
+  }, [claudeUsageCheck]);
+  useEffect(() => {
+    void refreshClaudeUsageStatus();
+    const unlisten = listen<ClaudeUsageStatus>("claude-usage://status", (event) =>
+      setClaudeUsageStatus(event.payload),
+    );
+    return () => {
+      unlisten.then((f) => f());
+    };
+  }, [refreshClaudeUsageStatus, setClaudeUsageStatus]);
 
   const [selected, setSelected] = useState<number | null>(null);
   const [feedsOpen, setFeedsOpen] = useState(false);

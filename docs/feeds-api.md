@@ -115,7 +115,9 @@ A `claudeUsage` screen (Orbit Station firmware) always follows these four feeds;
 | `claude.sessionResetsAt` | when the 5-hour window resets, Unix seconds |
 | `claude.weekResetsAt` | when the weekly window resets, Unix seconds |
 
-[`examples/claude-usage-statusline.ps1`](../examples/claude-usage-statusline.ps1) publishes them: it's a Claude Code status line, which Claude Code runs after each reply with the session's `rate_limits` on stdin (Pro, Max and Ultra plans only, from the session's first reply). Its comment says how to set it up. The orb counts down to each reset by itself, so the readings only need to arrive when they change.
+The app publishes them itself, wherever you use Claude (the desktop app included): with **Check usage with the Claude sign-in on this PC** on (in a Claude Usage screen's settings; on by default), it reads the sign-in Claude Code keeps in `~/.claude/.credentials.json` (or `$CLAUDE_CONFIG_DIR`) and asks Anthropic for your plan usage. It never refreshes that sign-in; if it has expired, it waits for a Claude program to refresh it. It checks every minute while usage is changing, doubles the wait each time it isn't (up to 15 minutes), checks just after each reset, and **Check now** checks right away and goes back to every minute. The address it asks is the one Claude Code's `/usage` uses; Anthropic doesn't document it, so it could change.
+
+[`examples/claude-usage-statusline.ps1`](../examples/claude-usage-statusline.ps1) publishes them too, and works alongside: it's a Claude Code status line, which Claude Code runs after each reply with the session's `rate_limits` on stdin (Pro, Max and Ultra plans only, from the session's first reply). Its comment says how to set it up. The orb counts down to each reset by itself, so the readings only need to arrive when they change.
 
 Feeds live in memory: after the app restarts, an external feed is gone until its program pushes again. Which screen follows which feed is saved, and is part of a saved profile.
 

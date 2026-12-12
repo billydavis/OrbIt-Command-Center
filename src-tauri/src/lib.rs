@@ -1,3 +1,4 @@
+mod claude_usage;
 mod commands;
 mod device;
 mod discovery;
@@ -29,6 +30,7 @@ pub fn run() {
             let handle = app.handle().clone();
             tray::setup(&handle)?;
             feeds::spawn(handle.clone());
+            claude_usage::spawn(handle.clone());
             sysmonitor::spawn(handle.clone());
             heartbeat::spawn(handle);
             Ok(())
@@ -75,6 +77,9 @@ pub fn run() {
             commands::delete_feed,
             commands::feed_server_status,
             commands::gpu_monitoring_available,
+            commands::set_claude_usage_check,
+            commands::check_claude_usage_now,
+            commands::claude_usage_status,
             commands::set_show_in_taskbar,
             commands::show_main_window,
             commands::hide_flyout,

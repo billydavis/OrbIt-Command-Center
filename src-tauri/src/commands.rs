@@ -449,6 +449,26 @@ pub fn feed_server_status(state: State<'_, AppState>) -> FeedServerStatus {
     state.feed_server.lock().expect("feed server mutex poisoned").clone()
 }
 
+/// Turns the app's own Claude usage checks on or off. Like the taskbar
+/// setting below, the frontend owns the preference and calls this at
+/// startup and whenever it changes.
+#[tauri::command]
+pub fn set_claude_usage_check(enabled: bool, state: State<'_, AppState>) {
+    state.claude_usage.set_enabled(enabled);
+}
+
+/// "Check now": checks right away and goes back to checking often. The
+/// result arrives as a `claude-usage://status` event.
+#[tauri::command]
+pub fn check_claude_usage_now(state: State<'_, AppState>) {
+    state.claude_usage.check_now();
+}
+
+#[tauri::command]
+pub fn claude_usage_status(state: State<'_, AppState>) -> crate::claude_usage::ClaudeUsageStatus {
+    state.claude_usage.status()
+}
+
 /// The frontend owns this preference (it's saved with the other settings in
 /// the webview) and calls this at startup and whenever it changes.
 #[tauri::command]

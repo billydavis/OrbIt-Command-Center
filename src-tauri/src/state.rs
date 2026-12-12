@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use crate::claude_usage::ClaudeUsage;
 use crate::device::{OrbitClient, ScreenSlot};
 use crate::feeds::{Bindings, FeedRegistry, FeedServerStatus};
 
@@ -49,6 +50,9 @@ pub struct AppState {
 
     /// Whether the feed ingest endpoint came up, for the Feeds panel.
     pub feed_server: Mutex<FeedServerStatus>,
+
+    /// The app's own Claude usage checks (claude_usage/mod.rs).
+    pub claude_usage: ClaudeUsage,
 
     /// Windows only: the app has no taskbar button, just its tray icon (see
     /// tray::set_show_in_taskbar). Read by the window's event handler so

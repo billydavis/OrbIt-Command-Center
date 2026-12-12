@@ -318,6 +318,19 @@ export interface Feed {
   updatedAt: number;
 }
 
+/** Mirrors src-tauri/src/claude_usage/mod.rs::ClaudeUsageStatus. */
+export interface ClaudeUsageStatus {
+  state: "off" | "checking" | "ok" | "waiting" | "error";
+  /** Why it's waiting, or what went wrong. */
+  message?: string;
+  /** Wall-clock milliseconds of the last check that worked. */
+  lastCheckedAt?: number;
+  /** Wall-clock milliseconds of the next check, while on. */
+  nextCheckAt?: number;
+  /** The current wait between checks. */
+  intervalSecs: number;
+}
+
 /** Mirrors src-tauri/src/feeds/server.rs::FeedServerStatus. */
 export interface FeedServerStatus {
   port: number;

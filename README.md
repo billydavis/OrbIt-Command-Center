@@ -118,6 +118,9 @@ of truth.
 - `src-tauri/src/feeds/` — the feed table (`registry.rs`), the local ingest
   endpoint (`server.rs`), screen-to-feed bindings (`bindings.rs`), and the
   loop that pushes bound screens their values (`pusher.rs`)
+- `src-tauri/src/claude_usage/` — checking Claude plan usage with the Claude
+  sign-in on this PC (`api.rs`) on a backoff schedule (`schedule.rs`), and
+  publishing it as the `claude.*` feeds
 - `src-tauri/src/persistence/` — local profile, clock face and drawing
   storage (`profiles.rs`, `clock_faces.rs`, `drawings.rs`), atomic JSON
   read/write (`store.rs`)

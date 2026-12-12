@@ -7,6 +7,7 @@ import type {
   CountdownAction,
   DiscoveredDevice,
   Feed,
+  ClaudeUsageStatus,
   FeedServerStatus,
   OrbButton,
   LibraryPicture,
@@ -233,4 +234,18 @@ export function hideFlyout(): Promise<void> {
 /** Windows only (a no-op elsewhere): taskbar button, or tray icon alone. */
 export function setShowInTaskbar(show: boolean): Promise<void> {
   return invoke("set_show_in_taskbar", { show });
+}
+
+/** Turns the app's own Claude usage checks on or off. */
+export function setClaudeUsageCheck(enabled: boolean): Promise<void> {
+  return invoke("set_claude_usage_check", { enabled });
+}
+
+/** Checks Claude usage right away; the result comes as a status event. */
+export function checkClaudeUsageNow(): Promise<void> {
+  return invoke("check_claude_usage_now");
+}
+
+export function claudeUsageStatus(): Promise<ClaudeUsageStatus> {
+  return invoke("claude_usage_status");
 }

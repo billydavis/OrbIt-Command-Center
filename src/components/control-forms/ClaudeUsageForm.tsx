@@ -8,7 +8,9 @@ import {
   type ClaudeUsageReading,
   type ClaudeUsageStyle,
 } from "../../lib/controlSchemas";
-import type { Feed } from "../../lib/types";
+import type { ClaudeUsageStatus, Feed } from "../../lib/types";
+import { checkClaudeUsageNow } from "../../lib/tauriCommands";
+import { useClaudeUsageStore } from "../../stores/claudeUsageStore";
 import { useFeedsStore } from "../../stores/feedsStore";
 import { useEmitOnChange } from "./useEmitOnChange";
 import type { ControlFormProps } from "./types";
@@ -83,20 +85,76 @@ export function ClaudeUsageForm({ initialParams, onChange }: ControlFormProps) {
         ))}
       </div>
 
+      <UsageChecks />
+
       {publishing ? (
         <p className="field-hint">
-          From the claude.* feeds, which Claude Code's status line publishes after every reply.
-          Readings aren't saved on the orb: after it restarts, the app sends them again as soon as
-          the orb is back.
+          From the claude.* feeds. Readings aren't saved on the orb: after it restarts, the app
+          sends them again as soon as the orb is back.
         </p>
       ) : (
         <p className="field-hint">
-          Nothing is publishing the claude.* feeds yet. Claude Code's status line can:
-          examples/claude-usage-statusline.ps1 pushes them after every reply. Until then the screen
-          says it's waiting for data.
+          Nothing is publishing the claude.* feeds yet. Turn on the check above, or use Claude
+          Code's status line (examples/claude-usage-statusline.ps1). Until then the screen says it's
+          waiting for data.
         </p>
       )}
     </div>
+  );
+}
+
+function clockTime(ms: number): string {
+  return new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+function statusLine(status: ClaudeUsageStatus | null): string {
+  if (!status || status.state === "off") return "Starting…";
+  const next = status.nextCheckAt ? ` Next check at ${clockTime(status.nextCheckAt)}.` : "";
+  switch (status.state) {
+    case "checking":
+      return "Checking…";
+    case "ok":
+      return `Checked at ${clockTime(status.lastCheckedAt ?? Date.now())}.${next}`;
+    case "waiting":
+    case "error":
+      return `${status.message ?? "The last check didn't work."}${next}`;
+  }
+}
+
+// The app's own usage checks (src-tauri/src/claude_usage): the setting is
+// app-wide, not part of this screen, so it's kept out of the form values.
+function UsageChecks() {
+  const enabled = useClaudeUsageStore((s) => s.checkEnabled);
+  const setEnabled = useClaudeUsageStore((s) => s.setCheckEnabled);
+  const status = useClaudeUsageStore((s) => s.status);
+
+  return (
+    <>
+      <label className="field-checkbox">
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />{" "}
+        Check usage with the Claude sign-in on this PC
+      </label>
+      {enabled && (
+        <>
+          <p className="field-hint" role="status">
+            {statusLine(status)}
+          </p>
+          <div className="button-row">
+            <button
+              type="button"
+              disabled={status?.state === "checking"}
+              onClick={() => void checkClaudeUsageNow()}
+            >
+              Check now
+            </button>
+          </div>
+          <p className="field-hint">
+            Checks every minute while usage is changing, less often when it isn't (up to every 15
+            minutes), and right after each reset. Works wherever you use Claude.
+          </p>
+        </>
+      )}
+    </>
   );
 }
 
