@@ -24,6 +24,7 @@ const SAMPLE_PARAMS: Record<ControlType, Record<string, unknown>> = {
   countdown: { durationSeconds: 900, remainingSeconds: 684 },
   makapix: {},
   picture: {},
+  giphy: {},
   claudeUsage: { style: "tanks", session: 62, week: 38 },
 };
 
@@ -33,7 +34,7 @@ const SAMPLE_PARAMS: Record<ControlType, Record<string, unknown>> = {
 const GROUPS: { label: string; controls: ControlType[] }[] = [
   { label: "Clocks", controls: ["time", "analogClock", "countdown"] },
   { label: "Data", controls: ["sysMonitor", "gauge", "weather", "ticker", "claudeUsage"] },
-  { label: "Media", controls: ["picture", "custom", "makapix", "screensaver"] },
+  { label: "Media", controls: ["picture", "custom", "makapix", "giphy", "screensaver"] },
   { label: "Other", controls: ["blank"] },
 ];
 const GROUPED = new Set(GROUPS.flatMap((g) => g.controls));

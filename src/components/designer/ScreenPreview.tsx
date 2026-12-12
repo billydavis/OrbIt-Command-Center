@@ -303,6 +303,24 @@ function draw(control: string, p: Record<string, unknown>, now: Date, feeds: Fee
     case "picture":
       return <PicturePreview params={p} now={now} />;
 
+    case "giphy": {
+      // The device shows whatever GIF is up, which this doesn't fetch: a
+      // "GIF" badge stands in, with what it's searching for under it.
+      const query = p.feed === "search" || p.feed === "random" ? str(p.query).trim() : "";
+      const caption = query || (p.feed === "random" ? "RANDOM" : p.feed === "trendingSearches" ? "HOT SEARCHES" : "TRENDING");
+      return (
+        <>
+          <rect x="29" y="34" width="42" height="26" rx="5" fill="none" stroke={WHITE} strokeWidth="2.4" />
+          <text x="50" y="52.5" fontSize="14" fontWeight="700" letterSpacing="1">
+            GIF
+          </text>
+          <text x="50" y="72" fontSize="8" fill={DIM} letterSpacing=".6">
+            {caption.length > 14 ? `${caption.slice(0, 13)}…` : caption}
+          </text>
+        </>
+      );
+    }
+
     case "claudeUsage":
       return claudeUsage(p, feedValue);
 

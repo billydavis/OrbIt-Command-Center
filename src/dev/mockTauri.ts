@@ -68,6 +68,7 @@ const capabilities: Capabilities = {
     "countdown",
     "makapix",
     "picture",
+    "giphy",
     "claudeUsage",
   ],
   screensaverEffects: ["planets", "starfield", "matrix", "bubbles"],

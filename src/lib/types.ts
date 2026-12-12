@@ -29,6 +29,12 @@ export interface ScreenSlot {
    * `clockFaceHeld`.
    */
   picturesMissing?: string[];
+  /**
+   * giphy only: the GIF the screen is showing now. Reported as a param,
+   * moved here by layoutDraftStore like `clockFaceHeld`: it changes every
+   * minute or so by itself, so it's state, never a setting to send back.
+   */
+  gif?: { id: string; title: string; term?: string } | null;
 }
 
 export interface ScreenSlotInput {
@@ -55,6 +61,7 @@ export const CONTROL_TYPES = [
   "countdown",
   "makapix",
   "picture",
+  "giphy",
   "claudeUsage",
 ] as const;
 
@@ -72,8 +79,8 @@ export interface Capabilities {
   /** Only there when "screensaver" is one of `controls`. */
   screensaverEffects: string[] | null;
   /**
-   * The `transition` choices a control that animates between pictures (so
-   * far just "makapix") can be set to. Null on firmware that doesn't report
+   * The `transition` choices a control that animates between pictures
+   * (makapix, picture, giphy) can be set to. Null on firmware that doesn't report
    * any, where only "random" and "none" are safe to send.
    */
   transitions: string[] | null;

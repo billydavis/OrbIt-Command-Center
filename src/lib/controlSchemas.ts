@@ -139,6 +139,35 @@ export const pictureParamsSchema = z.object({
 });
 export type PictureParams = z.infer<typeof pictureParamsSchema>;
 
+// giphy is Orbit Station's addition too: animated GIFs from Giphy, trending
+// or a search, each screen on a feed showing a different one. It needs the
+// orb's own giphyApiKey setting (POST /api/v1/settings), which this app
+// doesn't set. Like makapix, its "transition" comes from the device's
+// capabilities.
+export const GIPHY_FEEDS = ["trending", "search", "random", "trendingSearches"] as const;
+export type GiphyFeed = (typeof GIPHY_FEEDS)[number];
+
+export const GIPHY_RATINGS = ["g", "pg", "pg-13", "r"] as const;
+export type GiphyRating = (typeof GIPHY_RATINGS)[number];
+
+export const GIPHY_FITS = ["fill", "fit"] as const;
+export type GiphyFit = (typeof GIPHY_FITS)[number];
+
+export const GIPHY_QUERY_MAX = 50;
+
+export const giphyParamsSchema = z.object({
+  feed: z.enum(GIPHY_FEEDS).default("trending"),
+  // Required for "search", an optional tag for "random", unused otherwise:
+  // enforced in GiphyForm, as MakapixForm does its channel-dependent fields.
+  query: z.string().max(GIPHY_QUERY_MAX).optional(),
+  rating: z.enum(GIPHY_RATINGS).default("g"),
+  // Device clamps to 10-86400s (random: at least 40, a call per GIF).
+  changeSeconds: z.coerce.number().int().positive().default(60),
+  fit: z.enum(GIPHY_FITS).default("fill"),
+  transition: z.string().optional(),
+});
+export type GiphyParams = z.infer<typeof giphyParamsSchema>;
+
 // claudeUsage is Orbit Station's addition too. Only `style` and `animate` are
 // settings; the four readings are live, never typed in or chosen here: they
 // always follow CLAUDE_USAGE_FEEDS (bound on the Rust side, built_in in

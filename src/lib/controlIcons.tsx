@@ -96,6 +96,13 @@ const ICON_PATHS: Record<ControlType, React.ReactNode> = {
       <path d="M3.5 17l5-4.5 3.5 3 3-2.5 5.5 4.5" />
     </>
   ),
+  // A "GIF" badge: a rounded frame with a play mark.
+  giphy: (
+    <>
+      <rect x="3.5" y="6" width="17" height="12" rx="2" />
+      <path d="M10.5 9.5v5l4-2.5z" />
+    </>
+  ),
   // A spark of uneven rays, like the logo the control draws.
   claudeUsage: (
     <path d="M12 3.5v4.5M12 16v4.5M3.5 12H8M16 12h4.5M6 6l3.2 3.2M14.8 14.8 18 18M18 6l-3.2 3.2M9.2 14.8 6.6 17.4" />

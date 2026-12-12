@@ -12,6 +12,7 @@ import { CustomForm } from "./CustomForm";
 import { ScreensaverForm } from "./ScreensaverForm";
 import { MakapixForm } from "./MakapixForm";
 import { PictureForm } from "./PictureForm";
+import { GiphyForm } from "./GiphyForm";
 import { ClaudeUsageForm } from "./ClaudeUsageForm";
 
 // countdown is intentionally not in this registry — it doesn't follow the
@@ -30,5 +31,6 @@ export const CONTROL_FORMS: Record<Exclude<ControlType, "countdown">, ComponentT
   screensaver: ScreensaverForm,
   makapix: MakapixForm,
   picture: PictureForm,
+  giphy: GiphyForm,
   claudeUsage: ClaudeUsageForm,
 };

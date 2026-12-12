@@ -267,6 +267,28 @@ A picture's name is its hash: the first 16 hex digits (lower case) of the SHA-25
 The store holds ~3.3 MB. Pictures no screen lists stay as a cache and are removed, oldest first, only when an upload needs the room; a listed picture is never removed.
 
 Uploads write the board's flash at ~40-50 KB/s (a photo under a second, a 1 MB GIF ~20 s); the board answers nothing else meanwhile, and animated screens slow down while it writes. So upload only what the board lacks (`GET .../pictures`, or `picturesMissing`), one at a time, and before the screen write that lists them. Full details in orbit-station's `docs/pictures.md`.
+
+### `giphy` control (Orbit Station)
+
+Animated GIFs from [Giphy](https://giphy.com), changing every so often: trending, a search, random, or today's trending searches. Firmware that has it lists `"giphy"` in `controls`; offer it only then. Screens on the same feed each show a different GIF, but one giphy screen is the expected use: they all share the key's calls, the board's PSRAM and its download time.
+
+It needs the board's own Giphy API key, a board setting rather than a param: `POST /api/v1/settings` with `{"giphyApiKey": "..."}` (`""` clears it; `GET` reports it masked). Until there is one, the screen says "Set a Giphy API key". A new key is a beta key, about 100 calls an hour; one call lists 50 GIFs, so that's plenty.
+
+Params (all settings, saved with the layout; no live values):
+
+| param | default | meaning |
+|-------|---------|---------|
+| `feed` | `"trending"` | `"search"`: GIFs for `query`; `"random"`: any GIF, or one tagged `query`; `"trendingSearches"`: Giphy's hot search terms (listed hourly), 4 GIFs of each in turn |
+| `query` | | up to 50 characters. `"search"`: what to search for, required (`400` without it); `"random"`: an optional tag; ignored otherwise |
+| `rating` | `"g"` | Giphy's content rating: `"g"`, `"pg"`, `"pg-13"` or `"r"` |
+| `changeSeconds` | `60` | how long each GIF stays, 10-86400 (`"random"`: at least 40, as it makes an API call per GIF); the next comes up once it has downloaded |
+| `fit` | `"fill"` | `"fill"`: the short side spans the screen and the middle shows (captions at the edges can be cut); `"fit"`: the whole GIF, black around it |
+| `transition` | `"random"` | `"none"`, or an effect from `transitions` in capabilities |
+
+`GET` also reports `gif`, the GIF showing now: `{"id": "S5N4RyUPhIhuYgdMiB", "title": "Oprah Giveaway"}` (absent until the first one is up), plus `"term"` on `"trendingSearches"`: the search it came from. It's state, not a setting: it changes by itself, and isn't sent back (the board ignores it if it is).
+
+The board takes each GIF at 200 px on its short side (Giphy's `fixed_height` or `fixed_width` rendition, or the `_downsampled` one with fewer frames when the full one is over 1.5 MB) and scales it to the screen. GIFs play at 13-40 fps. Downloads run at about 60-70 KB/s, so a large GIF takes 10-20 s to arrive.
+
 ## Endpoints
 
 ### `GET /orbit/api/v1/screens`

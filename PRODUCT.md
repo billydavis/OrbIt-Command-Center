@@ -67,7 +67,7 @@ offer:
 ## Capabilities and Constraints
 
 - Features the board doesn't report are hidden, not shown broken: the app
-  gates controls (`makapix`, `claudeUsage`, `picture`, clock face files) on
+  gates controls (`makapix`, `claudeUsage`, `picture`, `giphy`, clock face files) on
   the capabilities the board reports.
 - Design for Orbit Station first; keep info-orbs working, but don't let its
   limits block an Orbit Station feature.

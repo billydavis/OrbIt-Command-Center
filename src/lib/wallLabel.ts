@@ -61,6 +61,13 @@ export function wallLabelDetail(control: ControlType, params: Record<string, unk
       const tag = str(params.hashtag);
       return user ? `By ${user}` : tag ? `#${tag}` : str(params.channel) === "all" || !str(params.channel) ? "All channels" : str(params.channel);
     }
+    case "giphy": {
+      const query = str(params.query);
+      if (params.feed === "search" && query) return `Searching “${query}”`;
+      if (params.feed === "random") return query ? `Random “${query}”` : "Random";
+      if (params.feed === "trendingSearches") return "Trending searches";
+      return "Trending";
+    }
     case "claudeUsage":
       return "Session and week";
     default:

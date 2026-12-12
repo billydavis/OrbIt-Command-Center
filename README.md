@@ -31,7 +31,7 @@ and a tray-resident background service that pushes live CPU/GPU/RAM stats
 
 - **[Orbit Station](https://github.com/billydavis/orbit-station)**, ESP32-S3 firmware for the orb and the one this
   app grows with. It has everything here: photos and GIFs, custom clock
-  faces, Makapix pixel art, and Claude plan usage on top of the controls
+  faces, Makapix pixel art, Giphy GIFs, and Claude plan usage on top of the controls
   below.
 - **`OrbItWidget`**, a custom fork of
   [info-orbs](https://github.com/brettdottech/info-orbs) for the classic
@@ -81,8 +81,8 @@ The device has 5 physical round screens, each independently assigned a
 `ticker`, `custom`, `screensaver`, `countdown`, or `blank`) with its own
 `params`. The full contract is documented in [`docs/orbit-api.md`](docs/orbit-api.md); this app is one client of it.
 Orbit Station adds
-`makapix` (pixel art), `claudeUsage` (Claude plan usage) and `picture` (your
-own photos and GIFs), plus clock face files for `analogClock`; the app offers
+`makapix` (pixel art), `claudeUsage` (Claude plan usage), `picture` (your
+own photos and GIFs) and `giphy` (GIFs from Giphy), plus clock face files for `analogClock`; the app offers
 each only to a board that reports it.
 
 | Piece | Purpose |

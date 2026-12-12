@@ -36,6 +36,20 @@ function sanitizeSlot(slot: ScreenSlot): ScreenSlot {
     const missing = Array.isArray(picturesMissing) ? picturesMissing.filter((h) => typeof h === "string") : [];
     return { ...slot, params, picturesMissing: missing };
   }
+  // giphy reports the GIF it's showing (`gif`) the same way.
+  if (slot.control === "giphy" && "gif" in slot.params) {
+    const { gif, ...params } = slot.params;
+    const g = gif as { id?: unknown; title?: unknown; term?: unknown } | null;
+    const showing =
+      g && typeof g.id === "string"
+        ? {
+            id: g.id,
+            title: typeof g.title === "string" ? g.title : "",
+            ...(typeof g.term === "string" ? { term: g.term } : {}),
+          }
+        : null;
+    return { ...slot, params, gif: showing };
+  }
   if (slot.control === "asteroids") {
     return { ...slot, control: "screensaver", params: { effect: "asteroids" } };
   }

@@ -47,7 +47,7 @@ export function builtEffects(capabilities: Capabilities | null): ScreensaverEffe
 
 /**
  * The `transition` choices to offer a control that animates between
- * pictures (makapix and picture), as the orb lists them. Unlike a control
+ * pictures (makapix, picture and giphy), as the orb lists them. Unlike a control
  * or screensaver effect, there's no fixed app-side list this narrows down —
  * firmware that doesn't report any (or hasn't been asked) is only known to
  * accept "random" and "none".
