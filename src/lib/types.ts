@@ -35,6 +35,19 @@ export interface ScreenSlot {
    * minute or so by itself, so it's state, never a setting to send back.
    */
   gif?: { id: string; title: string; term?: string } | null;
+  /**
+   * makapix only: the artwork the screen is showing now (from Orbit Station
+   * 0.6.1), moved out of params like `gif`. `url` is Makapix's public file.
+   */
+  art?: MakapixArt | null;
+}
+
+export interface MakapixArt {
+  postId: number;
+  owner?: string;
+  url?: string;
+  width: number;
+  height: number;
 }
 
 export interface ScreenSlotInput {

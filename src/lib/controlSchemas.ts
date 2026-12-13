@@ -118,6 +118,9 @@ export const makapixParamsSchema = z.object({
   changeSeconds: z.coerce.number().int().positive().default(120),
   fit: z.enum(MAKAPIX_FITS).default("crisp"),
   transition: z.string().optional(),
+  // Orbit Station 0.6.1: "art by <artist> · makapix.club" along the bottom.
+  // Off by default: Makapix doesn't ask for it, and it covers some of the art.
+  credit: z.boolean().optional(),
 });
 export type MakapixParams = z.infer<typeof makapixParamsSchema>;
 

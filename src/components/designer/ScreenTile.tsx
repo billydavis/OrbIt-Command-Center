@@ -46,7 +46,7 @@ export function ScreenTile({ index, slot, keeping, selected, dirty, onSelect }: 
     >
       {/* Keyed on what it shows, so a change replays the settle. */}
       <span className="screen-tile-circle" key={`${control}|${detail ?? ""}`}>
-        <ScreenPreview control={slot?.control ?? "blank"} params={slot?.params ?? {}} />
+        <ScreenPreview control={slot?.control ?? "blank"} params={slot?.params ?? {}} screen={index} />
       </span>
       <span className="wall-label">
         <span className="wall-label-title">

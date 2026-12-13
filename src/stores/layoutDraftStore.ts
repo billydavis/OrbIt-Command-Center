@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { SCREEN_COUNT, type ScreenSlot, type ScreenSlotInput } from "../lib/types";
+import { SCREEN_COUNT, type MakapixArt, type ScreenSlot, type ScreenSlotInput } from "../lib/types";
 
 // A device can echo back `sysMonitor.params.center: ""` via GET (e.g. a
 // legacy/default value from before this app ever set one explicitly), but
@@ -49,6 +49,22 @@ function sanitizeSlot(slot: ScreenSlot): ScreenSlot {
           }
         : null;
     return { ...slot, params, gif: showing };
+  }
+  // makapix reports the artwork it's showing (`art`) the same way.
+  if (slot.control === "makapix" && "art" in slot.params) {
+    const { art, ...params } = slot.params;
+    const a = art as Partial<Record<keyof MakapixArt, unknown>> | null;
+    const showing: MakapixArt | null =
+      a && typeof a.postId === "number" && typeof a.width === "number" && typeof a.height === "number"
+        ? {
+            postId: a.postId,
+            width: a.width,
+            height: a.height,
+            ...(typeof a.owner === "string" ? { owner: a.owner } : {}),
+            ...(typeof a.url === "string" ? { url: a.url } : {}),
+          }
+        : null;
+    return { ...slot, params, art: showing };
   }
   if (slot.control === "asteroids") {
     return { ...slot, control: "screensaver", params: { effect: "asteroids" } };

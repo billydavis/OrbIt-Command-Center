@@ -272,7 +272,13 @@ Uploads write the board's flash at ~40-50 KB/s (a photo under a second, a 1 MB G
 
 Animated GIFs from [Giphy](https://giphy.com), changing every so often: trending, a search, random, or today's trending searches. Firmware that has it lists `"giphy"` in `controls`; offer it only then. Screens on the same feed each show a different GIF, but one giphy screen is the expected use: they all share the key's calls, the board's PSRAM and its download time.
 
-It needs the board's own Giphy API key, a board setting rather than a param: `POST /api/v1/settings` with `{"giphyApiKey": "..."}` (`""` clears it; `GET` reports it masked). Until there is one, the screen says "Set a Giphy API key". A new key is a beta key, about 100 calls an hour; one call lists 50 GIFs, so that's plenty.
+It needs the board's own Giphy API key, a board setting rather than a param: `POST /api/v1/settings` with `{"giphyApiKey": "..."}` (`""` clears it; `GET` reports it masked). Until there is one, the screen says "Set a Giphy API key".
+
+Using the key means agreeing to Giphy's [API terms](https://developers.giphy.com/docs/api/), and the board keeps to them:
+
+- **Attribution.** Giphy requires its "Powered By GIPHY" mark wherever its GIFs show. Every frame on a giphy screen (from Orbit Station 0.6.1) carries Giphy's own mark, curved along the bottom on a small black tab; the GIF fills the rest. A client doesn't need to show it again, and nothing turns it off.
+- **Calls.** A new key is a beta key: 100 API calls an hour (downloading the GIFs doesn't count). For one screen changing every minute: trending and search about 2 an hour (a call lists 50 GIFs), trending searches about 16, random about 55 (a call per GIF; at least 40 s each, so one random screen stays inside the limit). Several giphy screens share the calls; when they run out the board waits 10 minutes. Warn when more than one screen is on giphy.
+- **Content.** Searches go to Giphy exactly as typed. `rating` is Giphy's own content rating.
 
 Params (all settings, saved with the layout; no live values):
 

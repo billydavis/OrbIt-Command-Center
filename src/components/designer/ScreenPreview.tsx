@@ -6,6 +6,7 @@ import type { Feed } from "../../lib/types";
 import { useFeedsStore } from "../../stores/feedsStore";
 import { useClockFacesStore } from "../../stores/clockFacesStore";
 import { usePicturesStore } from "../../stores/picturesStore";
+import { stableStringify, useLayoutDraftStore } from "../../stores/layoutDraftStore";
 import { builtInDrawing, drawingFor } from "../../lib/clockFaceRenderer";
 import { ClockFaceLayer } from "../clockfaces/ClockFaceLayer";
 import { readDrawing } from "../../lib/drawing";
@@ -20,6 +21,11 @@ interface ScreenPreviewProps {
    * hand would only be noise.
    */
   still?: boolean;
+  /**
+   * Which of the orb's screens this pictures, when it's one: a giphy screen
+   * the orb is running as drawn here shows the GIF the orb has up.
+   */
+  screen?: number;
 }
 
 // The orb's own palette (TFT colors on black glass), not the app's: this
@@ -49,7 +55,7 @@ function useNow(still: boolean): Date {
  * (the time, a gauge's feed, the sysMonitor readings), while things only
  * the device fetches (weather, a ticker's price) are drawn as their shape.
  */
-export function ScreenPreview({ control, params, still = false }: ScreenPreviewProps) {
+export function ScreenPreview({ control, params, still = false, screen }: ScreenPreviewProps) {
   const now = useNow(still);
   const feeds = useFeedsStore((s) => s.feeds);
 
@@ -57,13 +63,13 @@ export function ScreenPreview({ control, params, still = false }: ScreenPreviewP
     <svg className="screen-preview" viewBox="0 0 100 100" aria-hidden="true">
       <circle cx="50" cy="50" r="50" fill={GLASS} />
       <g fill={WHITE} textAnchor="middle">
-        {draw(control, params, now, feeds)}
+        {draw(control, params, now, feeds, screen)}
       </g>
     </svg>
   );
 }
 
-function draw(control: string, p: Record<string, unknown>, now: Date, feeds: Feed[]): ReactNode {
+function draw(control: string, p: Record<string, unknown>, now: Date, feeds: Feed[], screen?: number): ReactNode {
   const feedValue = (id: string) => feeds.find((f) => f.id === id)?.value;
 
   switch (control) {
@@ -273,53 +279,14 @@ function draw(control: string, p: Record<string, unknown>, now: Date, feeds: Fee
       );
     }
 
-    case "makapix": {
-      // The device shows whatever artwork is current, which this doesn't
-      // fetch — a sample block of pixels stands in for "some pixel art".
-      const PIXELS = [
-        "#ff5fd2", "#ff5fd2", "#19e0ff", "#19e0ff",
-        "#ff5fd2", "#2a3238", "#2a3238", "#19e0ff",
-        "#ffc21a", "#2a3238", "#2a3238", "#5ee07a",
-        "#ffc21a", "#ffc21a", "#5ee07a", "#5ee07a",
-      ];
-      const size = 72 / 4;
-      return (
-        <>
-          <rect x="14" y="14" width="72" height="72" fill="#000" />
-          {PIXELS.map((fill, i) => (
-            <rect
-              key={i}
-              x={14 + (i % 4) * size}
-              y={14 + Math.floor(i / 4) * size}
-              width={size}
-              height={size}
-              fill={fill}
-            />
-          ))}
-        </>
-      );
-    }
+    case "makapix":
+      return <MakapixPreview params={p} screen={screen} />;
 
     case "picture":
       return <PicturePreview params={p} now={now} />;
 
-    case "giphy": {
-      // The device shows whatever GIF is up, which this doesn't fetch: a
-      // "GIF" badge stands in, with what it's searching for under it.
-      const query = p.feed === "search" || p.feed === "random" ? str(p.query).trim() : "";
-      const caption = query || (p.feed === "random" ? "RANDOM" : p.feed === "trendingSearches" ? "HOT SEARCHES" : "TRENDING");
-      return (
-        <>
-          <rect x="29" y="34" width="42" height="26" rx="5" fill="none" stroke={WHITE} strokeWidth="2.4" />
-          <text x="50" y="52.5" fontSize="14" fontWeight="700" letterSpacing="1">
-            GIF
-          </text>
-          <text x="50" y="72" fontSize="8" fill={DIM} letterSpacing=".6">
-            {caption.length > 14 ? `${caption.slice(0, 13)}…` : caption}
-          </text>
-        </>
-      );
-    }
+    case "giphy":
+      return <GiphyPreview params={p} now={now} screen={screen} />;
 
     case "claudeUsage":
       return claudeUsage(p, feedValue);
@@ -580,6 +547,231 @@ function AnalogClockPreview({ params: p, now }: { params: Record<string, unknown
  * and transitions are left to the orb. With nothing to show, the words the
  * orb shows.
  */
+// The pixel block that stands in for Makapix art the app hasn't seen.
+const MAKAPIX_PIXELS = [
+  "#ff5fd2", "#ff5fd2", "#19e0ff", "#19e0ff",
+  "#ff5fd2", "#2a3238", "#2a3238", "#19e0ff",
+  "#ffc21a", "#2a3238", "#2a3238", "#5ee07a",
+  "#ffc21a", "#ffc21a", "#5ee07a", "#5ee07a",
+];
+
+// Makapix serves art from its own hosts; nothing else is put in the picture.
+function makapixArtUrl(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && (u.hostname === "makapix.club" || u.hostname.endsWith(".makapix.club")) ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A makapix screen. When the orb is running this screen as drawn here, the
+ * artwork it has up (Makapix serves the file by the address the orb
+ * reports), scaled as the orb does: crisp, by the largest whole number that
+ * fits (shrunk if it's bigger than the screen), or fill, covering it.
+ * Otherwise a block of pixels stands in for "some pixel art".
+ */
+function MakapixPreview({ params, screen }: { params: Record<string, unknown>; screen?: number }) {
+  const id = useId().replace(/:/g, "");
+  const art = useLayoutDraftStore((s) => {
+    if (screen === undefined) return null;
+    const live = s.live[screen];
+    if (!live || live.control !== "makapix" || !live.art) return null;
+    // Only while this picture is what the orb runs, not a change not applied yet.
+    return stableStringify(live.params) === stableStringify(params) ? live.art : null;
+  });
+  const url = makapixArtUrl(art?.url);
+  const [failed, setFailed] = useState<string | null>(null);
+  const credit = params.credit === true ? <MakapixCredit id={id} owner={art?.owner} /> : null;
+
+  if (art && url && failed !== url && art.width > 0 && art.height > 0) {
+    const fill = params.fit === "fill";
+    // As the orb: 240 px across, 100 here.
+    let w: number, h: number;
+    if (fill) {
+      w = h = 100;
+    } else {
+      const scale = Math.floor(Math.min(240 / art.width, 240 / art.height));
+      const k = scale >= 1 ? scale : 240 / Math.max(art.width, art.height);
+      w = (art.width * k) / 2.4;
+      h = (art.height * k) / 2.4;
+    }
+    return (
+      <g clipPath={`url(#${id}-disc)`}>
+        <defs>
+          <clipPath id={`${id}-disc`}>
+            <circle cx="50" cy="50" r="50" />
+          </clipPath>
+        </defs>
+        <rect x="0" y="0" width="100" height="100" fill="#000" />
+        <image
+          href={url}
+          x={50 - w / 2}
+          y={50 - h / 2}
+          width={w}
+          height={h}
+          preserveAspectRatio={fill ? "xMidYMid slice" : "none"}
+          style={{ imageRendering: "pixelated" }}
+          onError={() => setFailed(url)}
+        />
+        {credit}
+      </g>
+    );
+  }
+
+  const size = 72 / 4;
+  return (
+    <g clipPath={`url(#${id}-disc)`}>
+      <defs>
+        <clipPath id={`${id}-disc`}>
+          <circle cx="50" cy="50" r="50" />
+        </clipPath>
+      </defs>
+      <rect x="14" y="14" width="72" height="72" fill="#000" />
+      {MAKAPIX_PIXELS.map((fill, i) => (
+        <rect key={i} x={14 + (i % 4) * size} y={14 + Math.floor(i / 4) * size} width={size} height={size} fill={fill} />
+      ))}
+      {credit}
+    </g>
+  );
+}
+
+// The orb's optional Makapix credit: "art by <artist> · makapix.club" curved
+// along the bottom on a black tab sized to it (the orb's is 16 of 240 px
+// deep). Without the artist's handle (art the app hasn't seen), "artist".
+function MakapixCredit({ id, owner }: { id: string; owner?: string }) {
+  const handle = (owner?.trim() || "artist").slice(0, 22);
+  // About 0.6 of the font size per character, as an angle either side.
+  const R = 46.7;
+  const chars = `art by ${handle}  ·  makapix.club`.length;
+  const A = Math.min(0.8, (chars * 4.1 * 0.6) / 2 / R + 0.06);
+  const at = (r: number, a: number) => `${(50 - r * Math.sin(a)).toFixed(2)} ${(50 + r * Math.cos(a)).toFixed(2)}`;
+  const baseline = 47.6;
+  return (
+    <>
+      <defs>
+        <path id={`${id}-credit`} d={`M ${at(baseline, 1.2)} A ${baseline} ${baseline} 0 0 0 ${at(baseline, -1.2)}`} />
+      </defs>
+      <path d={`M ${at(R, A)} A ${R} ${R} 0 0 0 ${at(R, -A)}`} fill="none" stroke="#000" strokeWidth="6.7" strokeLinecap="round" />
+      <text fontSize="4.1" textAnchor="middle">
+        <textPath href={`#${id}-credit`} startOffset="50%">
+          <tspan fill="#9a9a9a">art by </tspan>
+          <tspan fill="#eeeeee">{handle}</tspan>
+          <tspan fill="#9a9a9a">{"  ·  "}</tspan>
+          <tspan fill="#22d3ee">makapix.club</tspan>
+        </textPath>
+      </text>
+    </>
+  );
+}
+
+// Giphy's colours, from its logo.
+const GIPHY_COLOURS = ["#00ff99", "#00ccff", "#9933ff", "#ff6666", "#fff35c"];
+
+/**
+ * A giphy screen. When the orb is running this screen as drawn here, the
+ * GIF it has up (Giphy serves it by the id the orb reports); otherwise a
+ * stand-in in Giphy's colours that changes each second like a GIF, with
+ * what it's searching for. Over either, the orb's "Powered By GIPHY" mark,
+ * curved along the bottom on a black tab, as Giphy's terms require.
+ */
+function GiphyPreview({ params, now, screen }: { params: Record<string, unknown>; now: Date; screen?: number }) {
+  const id = useId().replace(/:/g, "");
+  const liveId = useLayoutDraftStore((s) => {
+    if (screen === undefined) return null;
+    const live = s.live[screen];
+    if (!live || live.control !== "giphy" || !live.gif) return null;
+    // Only while this picture is what the orb runs, not a change not applied yet.
+    return stableStringify(live.params) === stableStringify(params) ? live.gif.id : null;
+  });
+  // Giphy's ids are letters and digits; anything else isn't put in a URL.
+  const gifUrl = liveId && /^[A-Za-z0-9]+$/.test(liveId) ? `https://media.giphy.com/media/${liveId}/200.gif` : null;
+  const [failed, setFailed] = useState<string | null>(null);
+  const fill = params.fit !== "fit";
+
+  const query = params.feed === "search" || params.feed === "random" ? str(params.query).trim() : "";
+  const caption =
+    query || (params.feed === "random" ? "RANDOM" : params.feed === "trendingSearches" ? "HOT SEARCHES" : "TRENDING");
+  const tick = Math.floor(now.getTime() / 1000);
+
+  // The mark's tab: an arc along the bottom (the orb's is 16 of 240 px
+  // deep, about 30 degrees either side), with round inner ends.
+  const R = 46.7;
+  const A = (31 * Math.PI) / 180;
+  const at = (r: number, a: number) => `${(50 - r * Math.sin(a)).toFixed(2)} ${(50 + r * Math.cos(a)).toFixed(2)}`;
+  const tab = `M ${at(R, A)} A ${R} ${R} 0 0 0 ${at(R, -A)}`;
+  const baseline = 47.9;
+  const textArc = `M ${at(baseline, 0.9)} A ${baseline} ${baseline} 0 0 0 ${at(baseline, -0.9)}`;
+
+  return (
+    <g clipPath={`url(#${id}-disc)`}>
+      <defs>
+        <clipPath id={`${id}-disc`}>
+          <circle cx="50" cy="50" r="50" />
+        </clipPath>
+        <path id={`${id}-text`} d={textArc} />
+      </defs>
+      {gifUrl && failed !== gifUrl ? (
+        <image
+          href={gifUrl}
+          x="0"
+          y="0"
+          width="100"
+          height="100"
+          preserveAspectRatio={fill ? "xMidYMid slice" : "xMidYMid meet"}
+          onError={() => setFailed(gifUrl)}
+        />
+      ) : (
+        <>
+          {GIPHY_COLOURS.map((c, i) => {
+            const k = (i + tick) % GIPHY_COLOURS.length;
+            return (
+              <rect
+                key={i}
+                x={-20 + k * 28}
+                y="-20"
+                width="28"
+                height="140"
+                fill={c}
+                transform="rotate(-24 50 50)"
+              />
+            );
+          })}
+          <rect x="0" y="0" width="100" height="100" fill="#000" opacity="0.3" />
+          <text x="50" y="47" fontSize="17" fontWeight="800" letterSpacing="1">
+            GIF
+          </text>
+          <text x="50" y="60" fontSize="7" fontWeight="700" letterSpacing=".6">
+            {caption.length > 16 ? `${caption.slice(0, 15)}…` : caption}
+          </text>
+        </>
+      )}
+      <path d={tab} fill="none" stroke="#000" strokeWidth="6.7" strokeLinecap="round" />
+      <text fontSize="2.5" fill="#9a9a9a" letterSpacing=".15" textAnchor="end">
+        <textPath href={`#${id}-text`} startOffset="47%">
+          POWERED BY
+        </textPath>
+      </text>
+      <text fontSize="4.4" fontWeight="800" fill="#fff" textAnchor="start">
+        <textPath href={`#${id}-text`} startOffset="53%">
+          GIPHY
+        </textPath>
+      </text>
+      {/* Giphy's logo: a page with a folded corner, edged in its colours. */}
+      <g transform={`translate(48.5 ${baseline + 50 - 4.2})`}>
+        <rect x="0" y="0" width="0.7" height="4" fill="#00ff99" />
+        <rect x="0" y="3.4" width="3" height="0.6" fill="#00ccff" />
+        <rect x="2.4" y="1" width="0.6" height="3" fill="#9933ff" />
+        <rect x="0" y="0" width="1.8" height="0.6" fill="#fff35c" />
+        <rect x="1.8" y="0" width="0.6" height="1" fill="#ff6666" />
+        <rect x="2.4" y="0.6" width="0.6" height="0.4" fill="#ff6666" />
+      </g>
+    </g>
+  );
+}
+
 function PicturePreview({ params, now }: { params: Record<string, unknown>; now: Date }) {
   const clipId = useId();
   const hashes = Array.isArray(params.pictures) ? params.pictures.filter((h): h is string => typeof h === "string") : [];

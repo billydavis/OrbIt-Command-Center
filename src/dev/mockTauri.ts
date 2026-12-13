@@ -213,10 +213,25 @@ async function pictureBytes(hash: string): Promise<ArrayBuffer> {
   return (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer();
 }
 
+const MOCK_ART = {
+  postId: 3554,
+  owner: "m o n s t e r",
+  url: "https://vault.makapix.club/35/02/ea1e26bc-661e-4f7f-ab40-93d2a3a9b36f.webp",
+  width: 16,
+  height: 16,
+};
+
 function slotsFrom(input: { screen: number; control: string; params: Record<string, unknown> }[]) {
   const t = Date.now();
   for (const s of input) {
-    screens = screens.map((old) => (old.screen === s.screen ? { screen: s.screen, control: s.control, params: s.params, updatedAt: t } : old));
+    // giphy and makapix screens report what they have up, as the orb does.
+    const params =
+      s.control === "giphy"
+        ? { ...s.params, gif: { id: "S5N4RyUPhIhuYgdMiB", title: "Oprah Giveaway" } }
+        : s.control === "makapix"
+          ? { ...s.params, art: MOCK_ART }
+          : s.params;
+    screens = screens.map((old) => (old.screen === s.screen ? { screen: s.screen, control: s.control, params, updatedAt: t } : old));
   }
   return screens;
 }

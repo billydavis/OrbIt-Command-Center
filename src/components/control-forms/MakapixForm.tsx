@@ -11,6 +11,7 @@ import {
 import { builtTransitions } from "../../lib/capabilities";
 import { TRANSITION_LABELS } from "../../lib/controlLabels";
 import { useDeviceStore } from "../../stores/deviceStore";
+import { useLayoutDraftStore } from "../../stores/layoutDraftStore";
 import { useEmitOnChange } from "./useEmitOnChange";
 import type { ControlFormProps } from "./types";
 
@@ -43,8 +44,9 @@ const FIT_LABELS: Record<(typeof MAKAPIX_FITS)[number], string> = {
 // Pixel art from Makapix Club — Orbit Station's own addition to orbit-api
 // (see "control" in capabilities.ts), so this form only ever shows for a
 // device that reports "makapix" among its built controls.
-export function MakapixForm({ initialParams, onChange }: ControlFormProps) {
+export function MakapixForm({ screen, initialParams, onChange }: ControlFormProps) {
   const capabilities = useDeviceStore((s) => s.capabilities);
+  const showing = useLayoutDraftStore((s) => (s.live[screen]?.control === "makapix" ? (s.live[screen]?.art ?? null) : null));
   const transitions = builtTransitions(capabilities);
   const initialTransition =
     typeof initialParams.transition === "string" && transitions.includes(initialParams.transition)
@@ -65,6 +67,7 @@ export function MakapixForm({ initialParams, onChange }: ControlFormProps) {
       changeSeconds: typeof initialParams.changeSeconds === "number" ? initialParams.changeSeconds : 120,
       fit: (initialParams.fit as (typeof MAKAPIX_FITS)[number]) ?? "crisp",
       transition: initialTransition,
+      credit: initialParams.credit === true,
     },
   });
 
@@ -83,6 +86,9 @@ export function MakapixForm({ initialParams, onChange }: ControlFormProps) {
   };
   if (needsUser && values.user?.trim()) params.user = values.user.trim();
   if (needsHashtag && values.hashtag?.trim()) params.hashtag = values.hashtag.trim();
+  // Firmware with the credit reports it (false by default); older firmware
+  // doesn't know it, so it's only sent there once it's switched on.
+  if ("credit" in initialParams || values.credit) params.credit = values.credit === true;
   useEmitOnChange(params, onChange);
 
   return (
@@ -152,6 +158,20 @@ export function MakapixForm({ initialParams, onChange }: ControlFormProps) {
           ))}
         </select>
       </label>
+      <label className="field-checkbox">
+        <input type="checkbox" {...register("credit")} />
+        Credit the artist on screen
+      </label>
+      <p className="field-hint">
+        Adds “art by <em>artist</em> · makapix.club” along the bottom, on a small black tab over the art. Makapix
+        doesn't ask for it, so it's off unless you want it.
+      </p>
+      {showing && (
+        <p className="field-hint">
+          Showing now: artwork {showing.postId}
+          {showing.owner ? ` by ${showing.owner}` : ""}, {showing.width}×{showing.height}
+        </p>
+      )}
       <p className="field-hint">
         The first screen set to Makapix shows a code to pair the orb at makapix.club. No sign-in is
         needed here: the orb keeps its own from then on.

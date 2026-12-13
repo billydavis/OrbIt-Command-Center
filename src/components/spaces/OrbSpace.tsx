@@ -61,7 +61,7 @@ export function OrbSpace({ refreshing, onRefresh, onDisconnect }: OrbSpaceProps)
               return (
                 <figure key={n} className="orb-portrait-screen">
                   <span className="orb-portrait-disc">
-                    <ScreenPreview control={control} params={slot?.params ?? {}} />
+                    <ScreenPreview control={control} params={slot?.params ?? {}} screen={n} />
                   </span>
                   <figcaption>
                     <span className="mono-num">{n}</span> {CONTROL_LABELS[control] ?? control}
