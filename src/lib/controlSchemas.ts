@@ -153,7 +153,7 @@ export type GiphyFeed = (typeof GIPHY_FEEDS)[number];
 export const GIPHY_RATINGS = ["g", "pg", "pg-13", "r"] as const;
 export type GiphyRating = (typeof GIPHY_RATINGS)[number];
 
-export const GIPHY_FITS = ["fill", "fit"] as const;
+export const GIPHY_FITS = ["fill", "fit", "ambient"] as const;
 export type GiphyFit = (typeof GIPHY_FITS)[number];
 
 export const GIPHY_QUERY_MAX = 50;

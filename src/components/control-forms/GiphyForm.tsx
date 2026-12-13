@@ -48,6 +48,7 @@ const RATING_LABELS: Record<GiphyRating, string> = {
 const FIT_LABELS: Record<GiphyFit, string> = {
   fill: "Fill the screen (edges may be trimmed)",
   fit: "Whole GIF (black around it)",
+  ambient: "Whole GIF (a soft glow of its colours around it)",
 };
 
 const pick = <T extends string>(choices: readonly T[], value: unknown, fallback: T): T =>
