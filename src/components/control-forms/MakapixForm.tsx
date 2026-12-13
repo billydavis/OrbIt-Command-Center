@@ -39,6 +39,7 @@ const SORT_LABELS: Record<(typeof MAKAPIX_SORTS)[number], string> = {
 const FIT_LABELS: Record<(typeof MAKAPIX_FITS)[number], string> = {
   crisp: "Crisp (pixel-perfect, centered on black)",
   fill: "Fill the screen (edges may be trimmed)",
+  ambient: "Crisp, with a soft glow of its colours around it",
 };
 
 // Pixel art from Makapix Club — Orbit Station's own addition to orbit-api

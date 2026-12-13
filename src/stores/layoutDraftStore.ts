@@ -150,6 +150,15 @@ interface LayoutDraftState {
    */
   patchLive: (slot: ScreenSlot, keepDraft?: boolean) => void;
 
+  /**
+   * Takes only what giphy and makapix screens are showing (`gif`, `art`)
+   * from a fresh GET, for previews that follow the orb as it moves on. A
+   * background read, not a sync: settings, drafts and every other screen
+   * are left alone, and a screen whose control or settings no longer match
+   * the read (changed since, here or on the orb) is skipped.
+   */
+  refreshShowing: (screens: ScreenSlot[]) => void;
+
   isDirty: (screen: number) => boolean;
 
   /**
@@ -223,6 +232,24 @@ export const useLayoutDraftStore = create<LayoutDraftState>((set, get) => ({
       live: { ...state.live, [slot.screen]: slot },
       draft: keepDraft && state.draft[slot.screen] ? state.draft : { ...state.draft, [slot.screen]: toInput(slot) },
     }));
+  },
+
+  refreshShowing: (screens) => {
+    set((state) => {
+      let live: Record<number, ScreenSlot> | null = null;
+      for (const raw of screens) {
+        if (raw.control !== "giphy" && raw.control !== "makapix") continue;
+        const fresh = sanitizeSlot(raw);
+        const known = state.live[fresh.screen];
+        if (!known || known.control !== fresh.control) continue;
+        if (stableStringify(known.params) !== stableStringify(fresh.params)) continue;
+        const key = fresh.control === "giphy" ? "gif" : "art";
+        if (stableStringify(known[key] ?? null) === stableStringify(fresh[key] ?? null)) continue;
+        live ??= { ...state.live };
+        live[fresh.screen] = { ...known, [key]: fresh[key] ?? null };
+      }
+      return live ? { live } : {};
+    });
   },
 
   isDirty: (screen) => {

@@ -102,7 +102,7 @@ export type MakapixChannel = (typeof MAKAPIX_CHANNELS)[number];
 export const MAKAPIX_SORTS = ["random", "server_order", "created_at"] as const;
 export type MakapixSort = (typeof MAKAPIX_SORTS)[number];
 
-export const MAKAPIX_FITS = ["crisp", "fill"] as const;
+export const MAKAPIX_FITS = ["crisp", "fill", "ambient"] as const;
 export type MakapixFit = (typeof MAKAPIX_FITS)[number];
 
 export const makapixParamsSchema = z.object({

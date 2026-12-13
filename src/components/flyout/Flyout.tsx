@@ -7,6 +7,7 @@ import { FeedsPanel } from "../feeds/FeedsPanel";
 import { FlyoutProfiles } from "./FlyoutProfiles";
 import { ToastStack } from "../status/ToastStack";
 import { useApplyLayout } from "../../hooks/useApplyLayout";
+import { useShowingPoll } from "../../hooks/useShowingPoll";
 import { useApplyTheme } from "../../hooks/useApplyTheme";
 import { formatRssi, SIGNAL_BARS, signalQuality } from "../../lib/systemFormat";
 import { getScreens, hideFlyout, showMainWindow } from "../../lib/tauriCommands";
@@ -33,6 +34,7 @@ export function Flyout() {
   const refreshFeeds = useFeedsStore((s) => s.refresh);
   const setFeeds = useFeedsStore((s) => s.setFeeds);
   const layout = useApplyLayout();
+  useShowingPoll();
   const [selected, setSelected] = useState(0);
   const [refreshError, setRefreshError] = useState<string | null>(null);
 

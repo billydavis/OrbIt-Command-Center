@@ -570,7 +570,8 @@ function makapixArtUrl(url: string | undefined): string | null {
  * A makapix screen. When the orb is running this screen as drawn here, the
  * artwork it has up (Makapix serves the file by the address the orb
  * reports), scaled as the orb does: crisp, by the largest whole number that
- * fits (shrunk if it's bigger than the screen), or fill, covering it.
+ * fits (shrunk if it's bigger than the screen), on black or (ambient) on a
+ * glow of its colours; or fill, covering it.
  * Otherwise a block of pixels stands in for "some pixel art".
  */
 function MakapixPreview({ params, screen }: { params: Record<string, unknown>; screen?: number }) {
@@ -606,6 +607,7 @@ function MakapixPreview({ params, screen }: { params: Record<string, unknown>; s
           </clipPath>
         </defs>
         <rect x="0" y="0" width="100" height="100" fill="#000" />
+        {params.fit === "ambient" && <AmbientBackdrop id={id} href={url} />}
         <image
           href={url}
           x={50 - w / 2}
@@ -667,6 +669,33 @@ function MakapixCredit({ id, owner }: { id: string; owner?: string }) {
   );
 }
 
+// The orb's ambient fit, behind a picture that doesn't cover the screen: a
+// dim blur of its own colours (on the orb, a 10x10 grid of averages blended
+// smoothly, at 35% brightness and 120% saturation).
+function AmbientBackdrop({ id, href }: { id: string; href: string }) {
+  return (
+    <>
+      <defs>
+        <filter id={`${id}-glow`} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="5" />
+          <feColorMatrix type="saturate" values="1.2" />
+        </filter>
+      </defs>
+      <rect x="0" y="0" width="100" height="100" fill="#000" />
+      <image
+        href={href}
+        x="0"
+        y="0"
+        width="100"
+        height="100"
+        preserveAspectRatio="xMidYMid slice"
+        filter={`url(#${id}-glow)`}
+        opacity="0.35"
+      />
+    </>
+  );
+}
+
 // Giphy's colours, from its logo.
 const GIPHY_COLOURS = ["#00ff99", "#00ccff", "#9933ff", "#ff6666", "#fff35c"];
 
@@ -689,7 +718,7 @@ function GiphyPreview({ params, now, screen }: { params: Record<string, unknown>
   // Giphy's ids are letters and digits; anything else isn't put in a URL.
   const gifUrl = liveId && /^[A-Za-z0-9]+$/.test(liveId) ? `https://media.giphy.com/media/${liveId}/200.gif` : null;
   const [failed, setFailed] = useState<string | null>(null);
-  const fill = params.fit !== "fit";
+  const fill = (params.fit ?? "fill") === "fill";
 
   const query = params.feed === "search" || params.feed === "random" ? str(params.query).trim() : "";
   const caption =
@@ -713,6 +742,7 @@ function GiphyPreview({ params, now, screen }: { params: Record<string, unknown>
         </clipPath>
         <path id={`${id}-text`} d={textArc} />
       </defs>
+      {gifUrl && failed !== gifUrl && params.fit === "ambient" && <AmbientBackdrop id={id} href={gifUrl} />}
       {gifUrl && failed !== gifUrl ? (
         <image
           href={gifUrl}

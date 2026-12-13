@@ -19,6 +19,7 @@ import { StatusBar } from "./components/status/StatusBar";
 import { Toast } from "./components/status/Toast";
 import { ToastStack } from "./components/status/ToastStack";
 import { useApplyLayout } from "./hooks/useApplyLayout";
+import { useShowingPoll } from "./hooks/useShowingPoll";
 import { useApplyTheme } from "./hooks/useApplyTheme";
 import { useClockFaceDrafts } from "./hooks/useClockFaceDrafts";
 import { controlBuilt } from "./lib/capabilities";
@@ -96,6 +97,7 @@ function App() {
   const showToast = useToastStore((s) => s.show);
   const dismissToast = useToastStore((s) => s.dismiss);
   const layout = useApplyLayout();
+  useShowingPoll();
   const [backgroundError, setBackgroundError] = useState<string | null>(null);
   const [rebootNotice, setRebootNotice] = useState(false);
 
